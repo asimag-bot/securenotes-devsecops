@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_field.html" import field %}
+{% block title %}{% if note %}Edit note{% else %}New note{% endif %}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>{% if note %}Edit note{% else %}New note{% endif %}</h1>
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    {{ field(form.title, maxlength=200) }}
+    {{ field(form.body, rows=12, maxlength=10000) }}
+    <div class="actions">
+      <button class="button" type="submit">Save</button>
+      <a href="{{ url_for('notes.view', note_id=note.id) if note else url_for('notes.index') }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

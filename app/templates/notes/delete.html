@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Delete note{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Delete note?</h1>
+  <p>“{{ note.title }}” will be deleted permanently.</p>
+  <form method="post">
+    {{ form.hidden_tag() }}
+    <div class="actions">
+      <button class="button danger" type="submit">Delete</button>
+      <a href="{{ url_for('notes.view', note_id=note.id) }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

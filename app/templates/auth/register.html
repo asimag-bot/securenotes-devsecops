@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_field.html" import field %}
+{% block title %}Create account{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Create account</h1>
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    {{ field(form.username, autocomplete="username", autofocus=True) }}
+    {{ field(form.password, autocomplete="new-password") }}
+    {{ field(form.confirm, autocomplete="new-password") }}
+    <p class="hint">At least 12 characters. A long passphrase is easiest to remember.</p>
+    <button class="button" type="submit">Create account</button>
+  </form>
+</section>
+{% endblock %}

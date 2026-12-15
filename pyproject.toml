@@ -1,0 +1,37 @@
+# Tool configuration only — the app is deployed as a container, not installed as a package.
+[project]
+name = "securenotes"
+version = "1.0.0"
+description = "SecureNotes: a small Flask notes app delivered through a DevSecOps pipeline"
+requires-python = ">=3.15"
+license = "MIT"
+
+[tool.ruff]
+line-length = 100
+# Runtime is Python 3.15, but emit 3.13-compatible syntax: newer syntax (e.g. PEP 758
+# unparenthesised `except A, B:`) may not be understood yet by SAST parsers (Semgrep, CodeQL).
+target-version = "py313"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+# E/W/F: pycodestyle + pyflakes, I: imports, B: bugbear, S: bandit security rules,
+# UP: modern syntax, SIM/C4/RUF: simplifications, PT: pytest style, LOG/G: logging hygiene.
+select = ["E", "W", "F", "I", "B", "S", "UP", "SIM", "C4", "RUF", "PT", "LOG", "G"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests: `assert` is how pytest works (S101) and the fixtures use obvious dummy passwords
+# (S105/S106). Scoped to tests/ only — see docs/accepted-risks.md.
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers --cov=app --cov-report=term-missing --cov-report=xml --cov-fail-under=80"
+filterwarnings = ["error::DeprecationWarning:app.*"]
+
+[tool.coverage.run]
+branch = true
+source = ["app"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false

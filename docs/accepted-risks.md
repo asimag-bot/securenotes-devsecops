@@ -1,0 +1,14 @@
+# Accepted risks and suppressions
+
+Rule of this project: no check is weakened to make the pipeline green. When a finding is a real
+false positive, or a risk we knowingly accept, it is suppressed **one finding at a time**, with a
+reason and a date, and listed here. Every entry has an owner action ("revisit when").
+
+| ID | Date | Area | Finding / limitation | Decision and reason | Revisit when |
+|---|---|---|---|---|---|
+| AR-01 | 2026-12-15 | Lint (ruff `S101`, `S105`, `S106`) | Bandit-style rules flag `assert` and hard-coded "passwords" in **tests only**. | Ignored for `tests/**` only (`pyproject.toml`). `assert` is how pytest checks results; test passwords are obvious dummies for throwaway in-memory databases. Application code is still checked by all `S` rules. | Never for app code. |
+| AR-02 | 2026-12-15 | Rate limiting | Flask-Limiter uses in-memory storage, so each **pod** keeps its own counters: with N replicas an attacker gets up to N × 5 login attempts per minute, and counters reset when a pod restarts. | Accepted for this single-node project (brief allows it). Mitigated: gunicorn runs **1 worker** per pod (so the limit is exact per pod), Argon2id makes each guess expensive, and login failures are logged and alerted on (Phase 6). | Production: set `RATELIMIT_STORAGE_URI=redis://…` (shared storage). |
+| AR-03 | 2026-12-15 | User enumeration | Registration says "That username is not available", which reveals that an account exists. | Inherent to username-based sign-up. Mitigated by the registration rate limit (10/hour/IP). Login itself is not an oracle: same message and similar timing (dummy Argon2 verify) for unknown users and wrong passwords. | If e-mail sign-up with verification is added. |
+| AR-04 | 2026-12-15 | Session revocation | Logout increments `session_version`, which signs the user out on **all** devices. | Accepted: safer default (a stolen cookie dies at logout); the app has no "remember this device" feature. | If per-device sessions are needed (server-side session store). |
+| AR-05 | 2026-12-15 | Client IP behind proxies | Rate limiting and logs use the client IP; behind Traefik that comes from `X-Forwarded-For`. | `TRUSTED_PROXY_COUNT=1` only in Kubernetes, where a NetworkPolicy allows traffic to the app **only from the ingress controller**, so the header cannot be injected by a direct client. With k3s ServiceLB the "client IP" may be a node address (SNAT) — limits then apply per node instead of per client. | Production: a load balancer that preserves the source IP (PROXY protocol / `externalTrafficPolicy: Local`). |
+| AR-06 | 2026-12-15 | Schema management | Tables are created with `create_all()` (no migration tool) by an init container. | Simple and adequate for a fixed schema. The PostgreSQL advisory lock makes concurrent pod starts safe. | When the schema needs to change: add Alembic migrations. |

@@ -1,0 +1,3 @@
+# Local evidence tooling only (screenshots for the report). Not part of the app or CI.
+#   pip-compile --generate-hashes --allow-unsafe -o scripts/evidence/requirements.txt scripts/evidence/requirements.in
+pillow>=13

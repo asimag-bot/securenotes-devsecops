@@ -1,0 +1,27 @@
+============================================ test session starts =============================================
+platform linux -- Python 3.15.2, pytest-9.2.0, pluggy-1.7.0 -- /home/kali/securenotes/.venv/bin/python
+rootdir: /home/kali/securenotes
+configfile: pyproject.toml
+plugins: platformdirs-4.15.1, cov-7.1.0
+collecting ... collected 18 items                                                                                           
+
+tests/test_security.py::test_user_b_cannot_read_edit_or_delete_user_a_note PASSED                      [  5%]
+tests/test_security.py::test_notes_require_login PASSED                                                [ 11%]
+tests/test_security.py::test_post_without_csrf_token_is_rejected PASSED                                [ 16%]
+tests/test_security.py::test_login_and_logout_also_need_csrf PASSED                                    [ 22%]
+tests/test_security.py::test_passwords_are_stored_as_argon2id_hashes PASSED                            [ 27%]
+tests/test_security.py::test_sql_injection_in_search_is_harmless PASSED                                [ 33%]
+tests/test_security.py::test_like_wildcards_are_literal PASSED                                         [ 38%]
+tests/test_security.py::test_xss_payload_is_escaped PASSED                                             [ 44%]
+tests/test_security.py::test_security_headers_on_every_response PASSED                                 [ 50%]
+tests/test_security.py::test_hsts_only_over_https PASSED                                               [ 55%]
+tests/test_security.py::test_forwarded_proto_trusted_only_behind_configured_proxy PASSED               [ 61%]
+tests/test_security.py::test_production_session_cookie_flags PASSED                                    [ 66%]
+tests/test_security.py::test_https_post_without_same_origin_referer_is_rejected PASSED                 [ 72%]
+tests/test_security.py::test_errors_do_not_leak_stack_traces PASSED                                    [ 77%]
+tests/test_security.py::test_oversized_request_is_rejected PASSED                                      [ 83%]
+tests/test_security.py::test_login_rate_limit_triggers PASSED                                          [ 88%]
+tests/test_security.py::test_login_error_is_generic PASSED                                             [ 94%]
+tests/test_security.py::test_logout_revokes_old_session_cookie PASSED                                  [100%]
+
+============================================= 18 passed in 1.15s =============================================

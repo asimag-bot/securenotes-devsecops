@@ -1,0 +1,8 @@
+{# Renders one WTForms field with its label and validation errors (all auto-escaped). #}
+{% macro field(f, autocomplete=None, autofocus=False) %}
+  <div class="field{% if f.errors %} has-error{% endif %}">
+    {{ f.label }}
+    {{ f(autocomplete=autocomplete, autofocus=autofocus, **kwargs) }}
+    {% for error in f.errors %}<p class="error">{{ error }}</p>{% endfor %}
+  </div>
+{% endmacro %}

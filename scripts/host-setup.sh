@@ -59,9 +59,12 @@ echo "deb [arch=${arch} signed-by=${GH_KEYRING}] https://cli.github.com/packages
   > /etc/apt/sources.list.d/github-cli.list
 
 # ---------------------------------------------------------------- 2. packages
-log "Installing gh, jq, docker-compose (no system upgrade)"
+log "Installing gh, jq, docker-compose, python3.15 (no system upgrade)"
 apt-get update -qq
-DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends gh jq docker-compose
+# python3.15 = same minor version as the container base image (python:3.15.x-slim),
+# so local tests and `pip-compile` run on the version used in production.
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+  gh jq docker-compose python3.15 python3.15-venv
 
 # ---------------------------------------------------------------- 3. docker group
 if [[ "${DOCKER_GROUP}" == "yes" ]]; then
@@ -78,4 +81,5 @@ log "Versions"
 gh --version | head -1
 jq --version
 docker compose version
+python3.15 --version
 echo "Done."

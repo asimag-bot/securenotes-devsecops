@@ -21,6 +21,7 @@ certs/
 __pycache__/
 *.py[cod]
 .venv/
+.venv-evidence/
 venv/
 *.egg-info/
 .pytest_cache/

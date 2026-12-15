@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}My notes{% endblock %}
+{% block content %}
+<div class="list-header">
+  <h1>My notes</h1>
+  <form class="search" method="get" action="{{ url_for('notes.index') }}" role="search">
+    <input type="search" name="q" value="{{ query }}" maxlength="100" placeholder="Search notes" aria-label="Search notes">
+    <button class="button secondary" type="submit">Search</button>
+    {% if query %}<a href="{{ url_for('notes.index') }}">Clear</a>{% endif %}
+  </form>
+</div>
+{% if query %}<p class="muted">{{ notes|length }} result(s) for “{{ query }}”.</p>{% endif %}
+{% if notes %}
+  <ul class="notes">
+    {% for note in notes %}
+      <li class="card note-item">
+        <a class="note-title" href="{{ url_for('notes.view', note_id=note.id) }}">{{ note.title }}</a>
+        <p class="excerpt">{{ note.body|truncate(160) }}</p>
+        <p class="meta">Updated {{ note.updated_at.strftime('%Y-%m-%d %H:%M') }}</p>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <div class="card empty">
+    {% if query %}No notes match your search.{% else %}You have no notes yet.{% endif %}
+    <a href="{{ url_for('notes.create') }}">Write your first note</a>.
+  </div>
+{% endif %}
+{% endblock %}

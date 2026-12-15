@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ note.title }}{% endblock %}
+{% block content %}
+<article class="card">
+  <h1>{{ note.title }}</h1>
+  <p class="meta">Created {{ note.created_at.strftime('%Y-%m-%d %H:%M') }} · Updated {{ note.updated_at.strftime('%Y-%m-%d %H:%M') }}</p>
+  {# Auto-escaped; line breaks are kept by CSS (white-space: pre-wrap), never with |safe. #}
+  <div class="note-body">{{ note.body }}</div>
+  <div class="actions">
+    <a class="button" href="{{ url_for('notes.edit', note_id=note.id) }}">Edit</a>
+    <a class="button danger" href="{{ url_for('notes.delete', note_id=note.id) }}">Delete</a>
+    <a href="{{ url_for('notes.index') }}">Back to notes</a>
+  </div>
+</article>
+{% endblock %}

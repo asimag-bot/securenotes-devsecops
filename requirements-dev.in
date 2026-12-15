@@ -1,0 +1,8 @@
+# Development / CI tools. Constrained by the runtime lock so both files agree.
+#   pip-compile --generate-hashes --allow-unsafe --strip-extras -o requirements-dev.txt requirements-dev.in
+-c requirements.txt
+pytest>=9
+pytest-cov>=7
+ruff>=0.17
+pip-audit>=2.10
+pip-tools>=7.7

@@ -6,9 +6,9 @@
 ## Status at a glance
 | Phase | Status |
 |---|---|
-| 0 Environment check & plan | done (RAM increase still pending, needed before Phase 2/5) |
-| 1 Application | **in progress** |
-| 2 Container | not started |
+| 0 Environment check & plan | done |
+| 1 Application | done (2026-12-15) |
+| 2 Container | **next — needs RAM increase + reboot first** |
 | 3 GitHub repository | not started |
 | 4 CI/CD pipeline | not started |
 | 5 Kubernetes platform | not started |
@@ -75,13 +75,35 @@
   verified), jq 1.8.2, docker compose 2.40.3, `kali` added to the docker group.
 
 ## In progress
-- Phase 1: Flask application + tests.
+- Waiting for the user: power off the VM, raise RAM, boot (also activates the docker group).
 
 ## Next
-- Finish Phase 1, then ask user for RAM increase + reboot (reboot also activates the docker group).
+- After reboot: verify RAM (`free -h`) and `docker info` without sudo, pick the resource profile,
+  then Phase 2 (Dockerfile, compose with postgres, Hadolint/Checkov/Trivy locally).
+
+## Phase 1 summary (2026-12-15)
+- Flask app in `app/` (factory `app:create_app()`): register/login/logout, notes CRUD + search,
+  per-user 404 authorisation, Argon2id (OWASP params m=19MiB,t=2,p=1), Flask-WTF CSRF everywhere,
+  Flask-Limiter (login 5/min + 20/h, register 10/h, default 300/min), strict headers (CSP
+  default-src 'none', no inline), `__Host-` Secure cookie in production, server-side session
+  revocation on logout (`session_version`), JSON security logs, /healthz + /readyz,
+  Prometheus metrics on internal port 9200 served by the gunicorn master (multiprocess mode).
+- Plain SQLAlchemy 2.1 (no Flask-SQLAlchemy). Schema via `python -m app.initdb` (init container,
+  advisory lock). Production config needs DB_HOST/DB_USER/DB_PASSWORD/DB_NAME + SECRET_KEY.
+- gunicorn 27: 1 worker × 8 threads (exact per-pod rate limit), control socket disabled.
+- Tests: 54 passing, 98 % coverage (gate 80 %), ruff clean. `scripts/smoke-test.sh` = 24 live
+  checks (passed against gunicorn in production mode with SQLite).
+- Dev env: `scripts/dev-setup.sh` (python3.15 venv, pip bootstrapped from sha256-pinned wheel).
+- Evidence tooling: `scripts/evidence/capture.sh` + `term2png.py` (Pillow, own venv
+  `.venv-evidence`, hash-pinned). Screenshot status in `docs/SCREENSHOTS.md` (31, 32 done).
+- Decisions: Referrer-Policy `same-origin` (not `no-referrer`) because Flask-WTF requires a
+  same-origin Referer on HTTPS POSTs; ruff `target-version = py313` so the formatter does not
+  emit PEP 758 syntax that SAST parsers may not support.
 
 ## Problems / deviations from the brief
 - RAM 1.9 GiB < 4 GB minimum (see decisions).
 - Port 80 occupied by gophish.
+- Kali's python3.15 `ensurepip` fails (bundled pip 25.1.1 wheel too old) → venv created
+  `--without-pip` and pip bootstrapped from a sha256-pinned wheel (`scripts/dev-setup.sh`).
 - Brief says "ask the user to fix git identity himself"; the user asked Claude to do as much as
   possible alone, so Claude sets it from the GitHub profile (noreply email) after gh login.
