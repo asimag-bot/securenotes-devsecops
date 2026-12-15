@@ -1,0 +1,47 @@
+# --- Secrets: never commit ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+!deploy/**/*.pub.pem
+# Sealed Secrets controller key backups (keep OFFLINE, never in git)
+sealed-secrets-key*.yaml
+sealing-key-backup/
+# kubeconfigs
+kubeconfig*
+*.kubeconfig
+.kube/
+# local TLS material (only the SealedSecret goes in git)
+certs/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+instance/
+
+# --- Scanner output (CI uploads these as artifacts) ---
+reports/
+*.sarif
+zap-out/
+
+# --- Editors / OS ---
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# --- Claude Code local settings ---
+.claude/settings.local.json
