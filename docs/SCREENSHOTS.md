@@ -56,3 +56,5 @@ Status: ✅ captured · ⏳ phase not reached yet · 👤 waiting for you
 |---|---|---|---|---|
 | 31 | `31-unit-tests-coverage.png` | ruff clean + 54 tests passing, 98 % coverage (gate 80 %) | 1 | ✅ |
 | 32 | `32-security-tests.png` | The 18 security tests by name, all passing | 1 | ✅ |
+| 33 | `33-gh-auth-status.png` | GitHub CLI logged in via browser OAuth; token kept in the OS keyring and shown masked; scopes incl. `workflow` | 0 | ✅ |
+| 34 | `34-host-check.png` | `scripts/host-check.sh`: 8 GB RAM, cgroup v2, BTF present, ports 80/443/6443 free, docker without sudo, git identity | 0 | ✅ |

@@ -8,7 +8,7 @@
 |---|---|
 | 0 Environment check & plan | done |
 | 1 Application | done (2026-12-15) |
-| 2 Container | **next — needs RAM increase + reboot first** |
+| 2 Container | **next** (RAM raised + reboot done 2026-12-15) |
 | 3 GitHub repository | not started |
 | 4 CI/CD pipeline | not started |
 | 5 Kubernetes platform | not started |
@@ -54,18 +54,23 @@
 
 ## Decisions
 1. Plan above: approved.
-2. VM RAM: user must raise it (VMware: power off → VM → Settings → Hardware → Memory). 8 GB = full
-   profile, 6 GB = lite (comfortable), 4 GB = lite (tight). **Pending — profile chosen after resize.**
+2. VM RAM: raised by the user to 8 GB (`free -h`: 7.7 GiB usable) → **full profile** (brief's
+   recommended size). Fallback: switch to lite if available RAM stays < 1 GiB once Phase 6 runs.
 3. Docker access: `kali` added to the `docker` group (root-equivalent; accepted for a single-user
-   lab VM). Takes effect after re-login/reboot.
-4. Gophish on port 80: must be stopped before Phase 5 — ask the user then (it is not ours).
+   lab VM). Active since the reboot (verified: `docker info` works as kali without sudo).
+4. Gophish on port 80: not running after the reboot (it was started by hand) → ports 80/443/6443
+   free. It must not be started again while k3s runs (Traefik needs 80/443).
 5. Build brief stays local only (listed in `.git/info/exclude`, not in the public repo).
+6. Claude Code must run as the normal user `kali`, not root (least privilege; the brief's model is
+   "root steps go into scripts the user runs"; kali owns the repo, the gh login and git identity).
+   2026-12-15 one session was started from a root `su` shell: it only ran read-only checks and
+   wrote files as kali (`sudo -u kali`), then asked the user to restart as kali.
 
 ## User actions
 - [x] `gh auth login` done 2026-12-15: account `asimag-bot`, scopes gist, read:org, repo, workflow.
 - [x] Git identity set by Claude: `asimag-bot` / `352487200+asimag-bot@users.noreply.github.com`.
-- [ ] Power off VM, raise RAM to 6–8 GB, boot (also activates docker group) — at end of Phase 1.
-- [ ] Power off VM, raise RAM, boot, restart Claude Code in `~/securenotes` and say:
+- [x] VM RAM raised to 8 GB and rebooted (verified 2026-12-15, `scripts/host-check.sh`).
+- [ ] Restart Claude Code **as kali** (not from a root/`su` shell) in `~/securenotes` and say:
       "Continue the project. Read CLAUDE.md and PROGRESS.md first."
 
 ## Done
@@ -73,13 +78,15 @@
   no commit yet — waiting for git identity).
 - `scripts/host-setup.sh` run (2026-12-15): gh 2.107.0 from the official repo (key fingerprints
   verified), jq 1.8.2, docker compose 2.40.3, `kali` added to the docker group.
+- After the reboot (2026-12-15): `scripts/host-check.sh` (read-only) re-checked the host — 8 GB RAM,
+  docker without sudo, ports free, gh logged in as kali. Evidence 33 (`gh auth status`, token
+  masked) and 34 (host check) captured. `capture.sh` now also strips OSC terminal queries.
 
 ## In progress
-- Waiting for the user: power off the VM, raise RAM, boot (also activates the docker group).
+- Waiting for the user to restart Claude Code as kali.
 
 ## Next
-- After reboot: verify RAM (`free -h`) and `docker info` without sudo, pick the resource profile,
-  then Phase 2 (Dockerfile, compose with postgres, Hadolint/Checkov/Trivy locally).
+- Phase 2 (Dockerfile, compose with postgres, Hadolint/Checkov/Trivy locally). Profile: full.
 
 ## Phase 1 summary (2026-12-15)
 - Flask app in `app/` (factory `app:create_app()`): register/login/logout, notes CRUD + search,
