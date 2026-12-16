@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import secrets
 import sys
 from pathlib import Path
 
@@ -260,7 +261,7 @@ def test_secrets_can_come_from_files(tmp_path: Path) -> None:
         {
             "APP_ENV": "production",
             "SECRET_KEY_FILE": str(key_file),
-            "SECRET_KEY": "ignored-when-the-file-is-set",
+            "SECRET_KEY": secrets.token_urlsafe(32),  # ignored: the *_FILE variable wins
             "DB_HOST": "db",
             "DB_PASSWORD_FILE": str(pw_file),
         }

@@ -1,0 +1,6 @@
+# .gitleaksignore — exact finding fingerprints only (commit:file:rule:line), never paths or rules.
+# Each entry is a reviewed false positive, dated and explained in docs/accepted-risks.md (AR-08).
+# 2026-12-15 AR-08: dummy test SECRET_KEY literals in old commits (fixed in HEAD: now random).
+69b01d98244e2171ff57dd013558ac2249e90d7c:tests/conftest.py:generic-api-key:19
+69b01d98244e2171ff57dd013558ac2249e90d7c:tests/conftest.py:securenotes-hardcoded-app-secret:19
+f905ba6f087b0afb6e8903680381b4c8ff8e445e:tests/test_platform.py:securenotes-hardcoded-app-secret:263
