@@ -36,7 +36,7 @@ set -e
 
 # Plain-text copy without colour codes, for grepping and for the appendix of the report.
 # Strips CSI colour codes and OSC queries (e.g. gh asks the terminal for its background colour).
-sed -E 's/\x1b\][^\x07\x1b]*(\x07|\x1b\\)//g; s/\x1b\[[0-9;?]*[A-Za-z]//g; s/\r$//' "${raw}" >"docs/evidence/${name}.txt"
+sed -E 's/\x1b\][^\x07\x1b]*(\x07|\x1b\\)//g; s/\x1b\[[0-9;?]*[A-Za-z]//g; s/\r+$//' "${raw}" >"docs/evidence/${name}.txt"
 .venv-evidence/bin/python scripts/evidence/term2png.py \
   --out "docs/screenshots/${name}.png" --command "${display}" --cols "${cols}" <"${raw}"
 echo "command exit code: ${rc}"

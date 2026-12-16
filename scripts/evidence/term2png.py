@@ -64,7 +64,8 @@ def parse(text: str) -> list[list[tuple[str, tuple[int, int, int], bool]]]:
     lines: list[list[tuple[str, tuple[int, int, int], bool]]] = []
     color, bold = FG, False
     for raw_line in text.replace("\r\n", "\n").split("\n"):
-        raw_line = OTHER_ESC.sub("", raw_line)
+        # Trailing CRs are just line endings (a container behind a PTY can emit "\r\r\n").
+        raw_line = OTHER_ESC.sub("", raw_line).rstrip("\r")
         if "\r" in raw_line:  # progress bars: keep what was drawn last
             raw_line = raw_line.rsplit("\r", 1)[-1]
         runs: list[tuple[str, tuple[int, int, int], bool]] = []
