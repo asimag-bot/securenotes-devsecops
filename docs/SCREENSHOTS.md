@@ -32,7 +32,7 @@ Status: ✅ captured · ⏳ phase not reached yet · 👤 waiting for you
 | 14 | `14-gh-attestation-verify.png` | `gh attestation verify` output | Auto | ⏳ |
 | 15 | `15-sbom-excerpt.png` | SBOM artifact excerpt | Auto | ⏳ |
 | 16 | `16-zap-summary.png` | ZAP report summary | Auto | ⏳ |
-| 17 | `17-precommit-blocks-secret.png` | pre-commit hook blocking a secret | Auto | ⏳ |
+| 17 | `17-precommit-blocks-secret.png` | pre-commit hook blocking a secret (gitleaks: github-pat + custom rule) | Auto | ✅ |
 
 ## Cluster (brief §7)
 | # | File | What | Who | Status |
