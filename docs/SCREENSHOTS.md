@@ -19,8 +19,8 @@ Status: ✅ captured · ⏳ phase not reached yet · 👤 waiting for you
 | 05 | `05-pr-code-scanning-annotations.png` | Code scanning annotations on the PR diff | You | demo PR → Files changed | ⏳ |
 | 06 | `06-code-scanning-by-tool.png` | Security → Code scanning, filtered/grouped by tool | You | Security → Code scanning → Tool filter | ⏳ |
 | 07 | `07-dependabot.png` | Dependabot alerts or PRs | You | Security → Dependabot / Pull requests | ⏳ |
-| 08 | `08-secret-scanning-settings.png` | Secret scanning + push protection enabled | You | Settings → Advanced Security | ⏳ |
-| 09 | `09-actions-settings.png` | SHA pinning required, read-only token | You | Settings → Actions → General | ⏳ |
+| 08 | `08-secret-scanning-settings.png` | Secret scanning + push protection enabled | You | Repo → **Settings** → left menu **Security** → **Advanced Security** → scroll to **Secret Protection** (shows *Push protection: Enabled*; Dependabot and *Private vulnerability reporting* are on the same page). Zoom out (Ctrl −) to fit. | ⏳ |
+| 09 | `09-actions-settings.png` | SHA pinning required, read-only token | You | Repo → **Settings** → **Actions** → **General**: section *Actions permissions* (allow-list + ☑ *Require actions to be pinned to a full-length commit SHA*) and section *Workflow permissions* (◉ *Read repository contents and packages permissions*, ☐ *Allow GitHub Actions to create and approve pull requests*). Zoom out to get both in one shot, or take 09a/09b. | ⏳ |
 | 10 | `10-branch-ruleset.png` | Ruleset for main with required checks | You | Settings → Rules → Rulesets → main | ⏳ |
 | 11 | `11-ghcr-package.png` | GHCR package page | You | Repo home → Packages → securenotes-devsecops | ⏳ |
 | 12 | `12-attestations.png` | Artifact attestations page | You | Actions → Attestations (left menu) | ⏳ |
@@ -61,3 +61,4 @@ Status: ✅ captured · ⏳ phase not reached yet · 👤 waiting for you
 | 35 | `35-compose-hardening.png` | Compose stack: uid 10001, read-only rootfs, caps dropped, secrets as files, localhost-only ports | 2 | ✅ |
 | 36 | `36-container-scans.png` | Hadolint clean, Checkov 80/0, Trivy signature verified, 0 fixable HIGH/CRITICAL | 2 | ✅ |
 | 37 | `37-smoke-test-compose.png` | 24/24 live checks against the compose stack with PostgreSQL 19 | 2 | ✅ |
+| 38 | `38-github-settings-api.png` | All repo security settings read back via the GitHub API (16/16 ✔) | 3 | ✅ |

@@ -9,8 +9,8 @@
 | 0 Environment check & plan | done |
 | 1 Application | done (2026-12-15) |
 | 2 Container | done (2026-12-15) |
-| 3 GitHub repository | **in progress** (local files done; repo creation + settings next) |
-| 4 CI/CD pipeline | not started |
+| 3 GitHub repository | done (2026-12-15) — https://github.com/asimag-bot/securenotes-devsecops |
+| 4 CI/CD pipeline | **next** |
 | 5 Kubernetes platform | not started |
 | 6 Monitoring & runtime security | not started |
 | 7 Vulnerable PR demo | not started |
@@ -71,6 +71,8 @@
 - [x] Git identity set by Claude: `asimag-bot` / `352487200+asimag-bot@users.noreply.github.com`.
 - [x] VM RAM raised to 8 GB and rebooted (verified 2026-12-15, `scripts/host-check.sh`).
 - [x] Claude Code restarted as kali (verified 2026-12-15: uid 1000, docker group active).
+- [ ] Screenshots that need your GitHub login (see docs/SCREENSHOTS.md for exact click paths):
+      08 secret scanning settings, 09 Actions settings. (01 repo home: after Phase 4, for badges.)
 
 ## Done
 - CLAUDE.md, PROGRESS.md, .gitignore, docs/versions.md created; git repo initialised (branch `main`,
@@ -82,12 +84,13 @@
   masked) and 34 (host check) captured. `capture.sh` now also strips OSC terminal queries.
 
 ## In progress
-- Phase 3: GitHub repository.
+- Phase 4: CI/CD pipeline.
 
 ## Next
-- Phase 3: `gh repo create securenotes-devsecops --public`, README/LICENSE/SECURITY.md,
-  pre-commit (gitleaks, ruff, hadolint, shellcheck…, `pre-commit autoupdate --freeze`),
-  dependabot.yml, repo security settings via `gh api`, pre-commit blocking a test secret (evidence 17).
+- Phase 4: `.github/workflows/devsecops.yml` + `codeql.yml` (actions pinned by SHA via `gh api`),
+  security gate, signed image + attestations in GHCR, gitops branch; then the branch ruleset
+  for `main` with the real check names; extend `ALLOWED_PATTERNS` in scripts/github-settings.sh
+  only if a new third-party action is needed.
 
 ## Phase 1 summary (2026-12-15)
 - Flask app in `app/` (factory `app:create_app()`): register/login/logout, notes CRUD + search,
@@ -128,6 +131,23 @@
   (cosign v3.1.6: sha256 + `gh release verify-asset`), `scripts/gen-env.sh`.
 - Evidence 35–37 captured.
 
+## Phase 3 summary (2026-12-15)
+- Public repo `asimag-bot/securenotes-devsecops` created with `gh repo create` (wiki off), `main`
+  pushed. README (mermaid pipeline diagram, controls table), MIT LICENSE, SECURITY.md (private
+  reporting), `.github/dependabot.yml` (pip ×2 dirs, docker, docker-compose, github-actions,
+  pre-commit; weekly, grouped, 7-day cooldown — security updates are not delayed).
+- `.pre-commit-config.yaml`: pre-commit-hooks, Ruff, ShellCheck, zizmor frozen to commit SHAs;
+  Gitleaks + Hadolint as local `docker_image` hooks using the CI digests; `check-pins.sh` hook.
+  `.gitleaks.toml` = default rules + custom rule for hard-coded SECRET_KEY/DB passwords.
+  `.gitleaksignore` = 3 exact fingerprints of dummy test keys in old commits (AR-08).
+- `scripts/github-settings.sh` (idempotent, apply + verify via REST): Dependabot alerts and
+  security updates, secret scanning + push protection, private vulnerability reporting, Actions
+  allow-list (GitHub-owned + `docker/*` + `sigstore/cosign-installer`) with **SHA pinning
+  required**, read-only GITHUB_TOKEN, Actions cannot create/approve PRs, fork PR approval for all
+  outside contributors, CodeQL default setup not configured, squash-only merges. 16/16 ✔.
+- Done-when checks: repo public ✔, settings verified (evidence 38) ✔, pre-commit installed and
+  blocks a fake secret (evidence 17: `github-pat` + custom rule, HEAD unchanged) ✔.
+
 ## Problems / deviations from the brief
 - RAM 1.9 GiB < 4 GB minimum (see decisions).
 - Port 80 was occupied by an unrelated service (gone after the reboot).
@@ -138,5 +158,12 @@
   writes the CSPRNG credentials to `.secrets/` files (mounted via compose `secrets:`) and `.env`
   holds only non-secret settings.
 - cosign installed in Phase 2 (brief: Phase 5) because it is needed to verify the Trivy image.
+- Gitleaks' own pre-commit hook builds from source, and its v8.30.1 tag is on a release branch
+  (autoupdate --freeze picks v8.30.0) → local docker_image hook with the CI image digest instead.
+- Beyond the brief: Actions allow-list ("selected" actions), fork-PR approval for all outside
+  contributors, squash-only merges. Secret-scanning non-provider patterns / validity checks were
+  requested but GitHub keeps them disabled for this free public repo (optional extras).
+- Earlier commits' PROGRESS.md named the unrelated program that held port 80 (now removed from
+  the current text; history left as is — no rewrite without the user's OK).
 - Brief says "ask the user to fix git identity himself"; the user asked Claude to do as much as
   possible alone, so Claude sets it from the GitHub profile (noreply email) after gh login.

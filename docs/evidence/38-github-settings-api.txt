@@ -1,0 +1,20 @@
+Security settings of asimag-bot/securenotes-devsecops
+  ✔ Repository visibility                            public
+  ✔ Dependabot alerts                                enabled
+  ✔ Dependabot security updates                      enabled
+  ✔ Secret scanning                                  enabled
+  ✔ Secret scanning push protection                  enabled
+  ✔ Private vulnerability reporting                  enabled
+  ✔ Actions: allowed actions                         selected
+  ✔ Actions: require full-length commit SHA pins     true
+  ✔ Actions: GitHub-owned actions allowed            true
+  ✔ Actions: all Marketplace 'verified' allowed      false
+  ✔ Actions: third-party allow-list                  ["docker/*","sigstore/cosign-installer@*"]
+  ✔ Default GITHUB_TOKEN permissions                 read
+  ✔ Actions can create/approve pull requests         false
+  ✔ Fork PR workflows need approval                  all_external_contributors
+  ✔ CodeQL default setup (we use a workflow)         not-configured
+  ✔ Merge: squash only, delete branch on merge       true/false/false/true
+  (info) secret scanning non-provider patterns: disabled, validity checks: disabled
+  (info) repository secrets stored: 0 (target: 0)
+  (info) branch ruleset for main: added in Phase 4, once the pipeline's check names exist
