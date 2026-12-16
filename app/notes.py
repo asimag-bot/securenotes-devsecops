@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, text
 
 from app.auth import login_required
 from app.db import get_db
@@ -110,3 +110,14 @@ def delete(note_id: int) -> Any:
         flash("Note deleted.", "success")
         return redirect(url_for("notes.index"))
     return render_template("notes/delete.html", note=note, form=form)
+
+
+@bp.route("/notes/search-by-title")
+@login_required
+def search_by_title() -> Any:
+    # DEMO - deliberately vulnerable (SAST scenario, must never be merged): the user's input is
+    # pasted straight into the SQL text, so ?title=' OR '1'='1 returns every user's notes.
+    title = request.args.get("title", "")
+    sql = f"SELECT id, title FROM notes WHERE user_id = {g.user.id} AND title = '{title}'"
+    rows = get_db().execute(text(sql)).mappings().all()
+    return {"notes": [dict(row) for row in rows]}
