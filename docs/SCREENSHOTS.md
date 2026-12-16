@@ -1,57 +1,54 @@
 # Screenshot checklist
 
 All images live in `docs/screenshots/NN-name.png` and are referenced from `docs/report.md`.
+**Scope:** the SAST + SCA pipeline and its scenarios (user decision, 2026-12-16). Screenshots of
+DAST, the Kubernetes runtime and monitoring were dropped (see "Removed" below).
 
 - **Auto** = Claude captures it with `scripts/evidence/capture.sh` (terminal output rendered as an
   image; a plain-text copy is saved in `docs/evidence/NN-name.txt`) or with a headless browser.
-- **Auto (browser)** = a headless Chromium in a digest-pinned container opens the page and saves it
-  (public GitHub pages without login; local UIs through `kubectl port-forward`).
-- **You** = needs your GitHub login or your own browser: take it yourself (Kali: `Shift+PrtSc`
-  or *Applications → Accessories → Screenshot*), save it under the exact file name below.
+- **Auto (browser)** = a headless Chromium in a digest-pinned container opens a **public** GitHub
+  page (no login) and saves it (`scripts/evidence/web-capture.sh`).
+- **You** = needs your GitHub login: take it yourself (Kali: `Shift+PrtSc` or *Applications →
+  Accessories → Screenshot*), save it under the exact file name below.
 
-Status: ✅ captured · ⏳ phase not reached yet · 👤 waiting for you
+Status: ✅ captured · ⏳ not captured yet · 👤 waiting for you
 
-## GitHub (brief §7)
-| # | File | What must be visible | Who | Where | Status |
-|---|---|---|---|---|---|
-| 01 | `01-repo-home.png` | Repo home with README and badges | Auto (browser, public page) — you only if it needs your login | `https://github.com/asimag-bot/securenotes-devsecops` | ⏳ |
-| 02 | `02-pipeline-green.png` | Pipeline graph, all jobs green on main | Auto (browser, public page) — you only if it needs your login | Actions → DevSecOps Pipeline → latest main run | ⏳ |
-| 03 | `03-security-gate-summary.png` | Security gate summary table | Auto (browser, public page) — you only if it needs your login | same run → scroll to the job summary | ⏳ |
-| 04 | `04-vulnerable-pr-blocked.png` | Vulnerable PR: failed checks + "Merging is blocked" | You | Pull requests → demo PR → bottom of Conversation tab | ⏳ |
-| 05 | `05-pr-code-scanning-annotations.png` | Code scanning annotations on the PR diff | You | demo PR → Files changed | ⏳ |
-| 06 | `06-code-scanning-by-tool.png` | Security → Code scanning, filtered/grouped by tool | You | Security → Code scanning → Tool filter | ⏳ |
-| 07 | `07-dependabot.png` | Dependabot alerts or PRs | You | Security → Dependabot / Pull requests | ⏳ |
-| 08 | `08-secret-scanning-settings.png` | Secret scanning + push protection enabled | You | Repo → **Settings** → left menu **Security** → **Advanced Security** → scroll to **Secret Protection** (shows *Push protection: Enabled*; Dependabot and *Private vulnerability reporting* are on the same page). Zoom out (Ctrl −) to fit. | ⏳ |
-| 09 | `09-actions-settings.png` | SHA pinning required, read-only token | You | Repo → **Settings** → **Actions** → **General**: section *Actions permissions* (allow-list + ☑ *Require actions to be pinned to a full-length commit SHA*) and section *Workflow permissions* (◉ *Read repository contents and packages permissions*, ☐ *Allow GitHub Actions to create and approve pull requests*). Zoom out to get both in one shot, or take 09a/09b. | ⏳ |
-| 10 | `10-branch-ruleset.png` | Ruleset for main with required checks | You | Settings → Rules → Rulesets → main | ⏳ |
-| 11 | `11-ghcr-package.png` | GHCR package page | Auto (browser, public page) — you only if it needs your login | Repo home → Packages → securenotes-devsecops | ⏳ |
-| 12 | `12-attestations.png` | Artifact attestations page | Auto (browser, public page) — you only if it needs your login | Actions → Attestations (left menu) | ⏳ |
-
-## Terminal (brief §7)
-| # | File | What | Who | Status |
+## Auto — Claude captures these
+| # | File | What must be visible | How | Status |
 |---|---|---|---|---|
-| 13 | `13-cosign-verify.png` | `cosign verify` output | Auto | ⏳ |
-| 14 | `14-gh-attestation-verify.png` | `gh attestation verify` output | Auto | ⏳ |
-| 15 | `15-sbom-excerpt.png` | SBOM artifact excerpt | Auto | ⏳ |
-| 16 | ~~`16-zap-summary.png`~~ | ~~ZAP report summary~~ — **removed**: no DAST (your decision, 2026-12-16) | — | — |
+| 01 | `01-repo-home.png` | Repo home with README and badges | Auto (browser): `https://github.com/asimag-bot/securenotes-devsecops` | ⏳ |
+| 02 | `02-pipeline-green.png` | Pipeline graph, all jobs green on main | Auto (browser): Actions → DevSecOps Pipeline → latest `main` run | ⏳ |
+| 03 | `03-security-gate-summary.png` | Security gate summary table | Auto (browser): same run → job summary | ⏳ |
+| 13 | `13-cosign-verify.png` | `cosign verify` of the published image | Auto (terminal) — only if the main run published | ⏳ |
+| 14 | `14-gh-attestation-verify.png` | `gh attestation verify` output | Auto (terminal) — only if the main run published | ⏳ |
+| 15 | `15-sbom-excerpt.png` | SBOM excerpt | Auto (terminal) — only if the main run published | ⏳ |
 | 17 | `17-precommit-blocks-secret.png` | pre-commit hook blocking a secret (gitleaks: github-pat + custom rule) | Auto | ✅ |
+| 39 | `39-sast-pr-findings.png` | SAST demo PR #2: gate table + Semgrep/Ruff findings | Auto (terminal) | ⏳ |
+| 40 | `40-sca-pr-findings.png` | SCA demo PR #3: gate table + pip-audit findings | Auto (terminal) | ⏳ |
+| 41 | `41-branch-ruleset.png` | `scripts/github-rulesets.sh`: rules enforced on `main` | Auto (terminal) | ⏳ |
 
-## Cluster (brief §7)
-| # | File | What | Who | Status |
+## You — needs your GitHub login (after the demo PRs have run)
+| # | File | What must be visible | Where (click path) | Status |
 |---|---|---|---|---|
-| 18 | `18-kubectl-get-all.png` | `kubectl get all,networkpolicy,sealedsecrets -n securenotes` | Auto | ⏳ |
-| 19 | `19-argocd-tree.png` | Argo CD app tree, Synced/Healthy | Auto (browser) | ⏳ |
-| 20 | `20-kyverno-unsigned-denied.png` | Kyverno denying the unsigned image | Auto | ⏳ |
-| 21 | `21-kyverno-privileged-denied.png` | Kyverno denying a privileged pod | Auto | ⏳ |
-| 22 | `22-policy-reports.png` | `kubectl get policyreports -A` | Auto | ⏳ |
-| 23 | `23-networkpolicy-blocked.png` | NetworkPolicy test blocked | Auto | ⏳ |
-| 24 | `24-app-ui.png` | App UI in the browser | Auto (browser) + You (optional, with address bar) | ⏳ |
-| 25 | `25-security-headers.png` | `curl -sI` security headers | Auto | ⏳ |
-| 26 | `26-grafana-dashboard.png` | Grafana dashboard with traffic | Auto (browser) | ⏳ |
-| 27 | `27-prometheus-rules.png` | Prometheus alert rules | Auto (browser) | ⏳ |
-| 28 | `28-falco-alert.png` | Falco alert in Falcosidekick UI | Auto (browser) | ⏳ |
-| 29 | `29-kube-bench.png` | (optional) kube-bench results | Auto | ⏳ |
-| 30 | `30-scorecard.png` | (optional) OpenSSF Scorecard | You | ⏳ |
+| 04 | `04-vulnerable-pr-blocked.png` | SAST demo PR: red checks + "Merging is blocked" | Repo → **Pull requests** → **#2 DEMO (SAST)** → **Conversation** tab → scroll to the bottom (merge box) | 👤 |
+| 05 | `05-pr-code-scanning-annotations.png` | Code scanning annotations on the PR diff | PR #2 → **Files changed** → `app/notes.py` (annotations next to the new route) | 👤 |
+| 06 | `06-code-scanning-by-tool.png` | Code scanning results grouped by tool | Repo → **Security** → **Code scanning** → open the **Tool** filter (shows each tool); for the demo findings type `branch:demo/sast-sql-injection` in the search box | 👤 |
+| 08 | `08-secret-scanning-settings.png` | Secret scanning + push protection enabled | Repo → **Settings** → left menu **Security** → **Advanced Security** → scroll to **Secret Protection** (shows *Push protection: Enabled*; Dependabot and *Private vulnerability reporting* are on the same page). Zoom out (Ctrl −) to fit. | 👤 |
+| 09 | `09-actions-settings.png` | SHA pinning required, read-only token | Repo → **Settings** → **Actions** → **General**: section *Actions permissions* (allow-list + ☑ *Require actions to be pinned to a full-length commit SHA*) and section *Workflow permissions* (◉ *Read repository contents and packages permissions*, ☐ *Allow GitHub Actions to create and approve pull requests*). Zoom out to get both in one shot, or take 09a/09b. | 👤 |
+| 42 | `42-sca-pr-blocked.png` | SCA demo PR: red checks + "Merging is blocked" | Repo → **Pull requests** → **#3 DEMO (SCA)** → **Conversation** tab → scroll to the bottom | 👤 |
+
+## Optional
+| # | File | What | Who / where |
+|---|---|---|---|
+| 07 | `07-dependabot.png` | Dependabot alerts or PRs | You: Security → Dependabot |
+| 11 | `11-ghcr-package.png` | GHCR package page | Auto (browser) if the package is public: repo home → Packages |
+| 12 | `12-attestations.png` | Artifact attestations page | Auto (browser): Actions → Attestations |
+
+## Removed (scope cut)
+- **10** ruleset page → covered by **41** (the same ruleset read back from the API).
+- **16** ZAP summary → no DAST (decision 2026-12-16).
+- **18–30** Kubernetes runtime, Argo CD, Kyverno admission, NetworkPolicy, app via ingress,
+  monitoring, Falco, kube-bench, Scorecard → out of scope.
 
 ## Extra evidence (not in the brief's list, useful in the report)
 | # | File | What | Phase | Status |
