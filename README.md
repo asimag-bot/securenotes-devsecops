@@ -1,0 +1,69 @@
+# SecureNotes — a secure-by-design DevSecOps pipeline
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+SecureNotes is a small Flask + PostgreSQL note-taking web app. The app is deliberately simple;
+the project is about **how it is built, checked, shipped and run securely**: every change goes
+through automated security checks, and only a signed, scanned image can reach the cluster.
+
+```mermaid
+flowchart LR
+  dev[Developer] -->|pre-commit:<br/>gitleaks, ruff,<br/>hadolint, shellcheck| pr[Pull request]
+  pr --> ci[GitHub Actions<br/>security pipeline]
+  ci -->|SAST, SCA, IaC,<br/>image scan, DAST| gate{Security gate}
+  gate -->|pass| img[Signed image + SBOM<br/>+ provenance in GHCR]
+  img --> gitops[gitops branch<br/>image digest]
+  gitops -->|pull| argo[Argo CD on k3s]
+  argo --> kyv[Kyverno admission:<br/>signed, non-root,<br/>digest-pinned only]
+  kyv --> app[Hardened app +<br/>NetworkPolicies]
+  app --> mon[Prometheus / Grafana<br/>+ Falco]
+```
+
+## Security controls at a glance
+
+| Layer | Controls |
+|---|---|
+| Application | Argon2id passwords, CSRF on every form, strict CSP and security headers, `__Host-` session cookie, login rate limiting, per-user authorization (no IDOR), parameterised SQL, JSON security logs, Prometheus metrics |
+| Dependencies | Python deps pinned with hashes, every image pinned by digest, every Action pinned by commit SHA, Dependabot with a 7-day cooldown |
+| Container | Multi-stage build, non-root uid 10001, read-only root filesystem, all capabilities dropped, no pip/setuid binaries, health check |
+| Developer laptop | pre-commit: Gitleaks, Ruff, Hadolint, ShellCheck, zizmor, pin checks |
+| CI/CD *(Phase 4)* | Gitleaks, Semgrep, CodeQL, pip-audit, Trivy, Checkov, kubeconform, zizmor, actionlint, Kyverno CLI, ZAP — SARIF to code scanning, one security gate |
+| Supply chain *(Phase 4)* | Keyless cosign signatures, SBOM (Syft) and SLSA provenance attestations, zero stored secrets |
+| Runtime *(Phases 5–6)* | Argo CD (pull-based), Kyverno policies, Sealed Secrets, NetworkPolicies, Prometheus alerts, Falco |
+
+## Run it locally
+
+Requirements: Docker with Compose v2, Python 3.15 (for tests).
+
+```bash
+scripts/dev-setup.sh                 # venv with hash-pinned dependencies
+.venv/bin/pytest                     # 57 tests incl. security tests, coverage ≥ 80 %
+scripts/gen-env.sh                   # random credentials into .secrets/ (gitignored)
+docker compose up -d --build         # postgres + one-shot schema init + app
+scripts/smoke-test.sh http://127.0.0.1:8080 http://127.0.0.1:9200/metrics
+scripts/scan-local.sh                # Hadolint, Checkov, Trivy (same pinned images as CI)
+```
+
+The app listens on <http://127.0.0.1:8080> (metrics on `127.0.0.1:9200`, both localhost only).
+
+Install the git hooks once: `.venv/bin/pre-commit install`.
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| `app/`, `tests/` | Flask application and its pytest suite |
+| `Dockerfile`, `docker-compose.yml`, `gunicorn.conf.py` | Container image and local stack |
+| `.github/` | Workflows (Phase 4) and Dependabot |
+| `deploy/` | Kubernetes manifests, Kyverno policies, Argo CD, monitoring, Falco (Phases 5–6) |
+| `scripts/` | Setup, scans, checks, demos and evidence capture — all idempotent |
+| `docs/` | [Accepted risks](docs/accepted-risks.md), [tool versions](docs/versions.md), [screenshots](docs/SCREENSHOTS.md) |
+| [`PROGRESS.md`](PROGRESS.md) | Build log: what is done, decisions, deviations |
+
+## Security
+
+See [SECURITY.md](SECURITY.md) to report a vulnerability (private reporting is enabled).
+
+## License
+
+[MIT](LICENSE)

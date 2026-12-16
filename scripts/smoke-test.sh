@@ -23,8 +23,8 @@ pass_count=0
 fail_count=0
 
 rand() { head -c 32 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
-user_a="smoke_a_$(rand 8 | tr 'A-Z' 'a-z')"
-user_b="smoke_b_$(rand 8 | tr 'A-Z' 'a-z')"
+user_a="smoke_a_$(rand 8 | tr '[:upper:]' '[:lower:]')"
+user_b="smoke_b_$(rand 8 | tr '[:upper:]' '[:lower:]')"
 password="$(rand 24)-Pw"
 
 check() { # check <description> <expected> <actual>

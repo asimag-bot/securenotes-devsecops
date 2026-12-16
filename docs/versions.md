@@ -57,3 +57,14 @@ compiled with pip-tools 7.7.0 on Python 3.15. Only the top-level packages are li
 | Tool | Version | Verification |
 |---|---|---|
 | cosign | v3.1.6 (immutable release 2026-11-25) | sha256 `318a99ad…94c6` pinned + `gh release verify-asset` |
+
+## Phase 3 — pre-commit and repository tooling (checked 2026-12-15)
+| Tool | Version / pin | Notes |
+|---|---|---|
+| pre-commit | 4.7.0 | in `requirements-dev.txt` (hashed) |
+| pre-commit-hooks | v6.0.0 → `3e8a8703264a2f4a69428a0aa4dcb512790b2c8c` | frozen with `pre-commit autoupdate --freeze` |
+| ruff-pre-commit | v0.17.7 → `38633d9dcfcefeec97cfd6ca7d3466f08dd696d4` | same Ruff as `requirements-dev.txt` |
+| shellcheck-py | v0.11.0.1-1 → `a6564f5d57444e123433a5c9af733e3975c77229` | ShellCheck 0.11.0 |
+| zizmor-pre-commit | v1.33.1 → `c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8` | GitHub Actions security linter |
+| ghcr.io/gitleaks/gitleaks | v8.30.1 `sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f` | same digest on GHCR and Docker Hub; local hook + CI |
+| Dependabot | ecosystems pip, docker, docker-compose, github-actions, pre-commit | weekly, grouped, 7-day cooldown (docs checked 2026-12-15) |

@@ -9,7 +9,7 @@
 | 0 Environment check & plan | done |
 | 1 Application | done (2026-12-15) |
 | 2 Container | done (2026-12-15) |
-| 3 GitHub repository | **next** |
+| 3 GitHub repository | **in progress** (local files done; repo creation + settings next) |
 | 4 CI/CD pipeline | not started |
 | 5 Kubernetes platform | not started |
 | 6 Monitoring & runtime security | not started |
@@ -28,7 +28,7 @@
 | cgroups | v2 |
 | Network | private LAN IP 192.168.0.104/24 (gateway 192.168.0.1), egress via NAT (router public IP). Not publicly reachable on 80/443 |
 | sslip.io | `securenotes.192.168.0.104.sslip.io` resolves to 192.168.0.104 |
-| Port 80 | **in use by `gophish` (root, started manually from a terminal; admin UI on 127.0.0.1:3333). Conflicts with k3s Traefik (ServiceLB binds host 80/443). Must be stopped before Phase 5** |
+| Port 80 | **in use by an unrelated web service started by hand. Conflicts with k3s Traefik (ServiceLB binds host 80/443). Must not run while k3s runs** |
 | Docker | 28.5.2 (Kali `docker.io` package, daemon active), buildx 0.29.1; **compose plugin missing**; user `kali` not in `docker` group |
 | Installed | git 2.47.2, python3 3.13.3, pip 25.1.1, pipx 1.7.1, curl 8.20 |
 | Missing | gh, kubectl, helm, k3s, kustomize, kubeseal, cosign, kyverno CLI, jq, yq, pre-commit, trivy |
@@ -58,8 +58,8 @@
    recommended size). Fallback: switch to lite if available RAM stays < 1 GiB once Phase 6 runs.
 3. Docker access: `kali` added to the `docker` group (root-equivalent; accepted for a single-user
    lab VM). Active since the reboot (verified: `docker info` works as kali without sudo).
-4. Gophish on port 80: not running after the reboot (it was started by hand) → ports 80/443/6443
-   free. It must not be started again while k3s runs (Traefik needs 80/443).
+4. The unrelated service on port 80 is not running after the reboot (it was started by hand) →
+   ports 80/443/6443 free. It must not be started again while k3s runs (Traefik needs 80/443).
 5. Build brief stays local only (listed in `.git/info/exclude`, not in the public repo).
 6. Claude Code must run as the normal user `kali`, not root (least privilege; the brief's model is
    "root steps go into scripts the user runs"; kali owns the repo, the gh login and git identity).
@@ -130,7 +130,7 @@
 
 ## Problems / deviations from the brief
 - RAM 1.9 GiB < 4 GB minimum (see decisions).
-- Port 80 occupied by gophish.
+- Port 80 was occupied by an unrelated service (gone after the reboot).
 - Kali's python3.15 `ensurepip` fails (bundled pip 25.1.1 wheel too old) → venv created
   `--without-pip` and pip bootstrapped from a sha256-pinned wheel (`scripts/dev-setup.sh`).
 - Brief: "credentials from `.env`". Compose cannot mount environment-sourced secrets into

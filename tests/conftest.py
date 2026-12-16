@@ -4,6 +4,7 @@ from the rendered forms, like a browser would), so the tests exercise the real s
 from __future__ import annotations
 
 import re
+import secrets
 from collections.abc import Iterator
 
 import pytest
@@ -16,7 +17,9 @@ from app.extensions import limiter
 TEST_ENV = {
     "APP_ENV": "testing",
     "DATABASE_URL": "sqlite+pysqlite:///:memory:",
-    "SECRET_KEY": "test-secret-key-that-is-long-enough-1234567890",
+    # Random per test run: no key-like literal in the code base (secret scanners stay quiet
+    # for the right reason, and nothing here could ever be mistaken for a real key).
+    "SECRET_KEY": secrets.token_urlsafe(48),
 }
 # Cheap Argon2 parameters keep the suite fast; production values are tested separately.
 FAST_HASH = {"ARGON2_TIME_COST": 1, "ARGON2_MEMORY_COST": 8, "ARGON2_PARALLELISM": 1}

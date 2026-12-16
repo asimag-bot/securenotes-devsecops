@@ -2,7 +2,8 @@
 # check-pins.sh — every container image must be pinned by digest, and copies of a pin must agree.
 #
 # Checks: Dockerfile FROM lines, the Dockerfile syntax frontend, docker-compose.yml images,
-# Kubernetes manifests (deploy/k8s) and the scanner images in scripts/lib/images.env.
+# Kubernetes manifests (deploy/k8s), the scanner images in scripts/lib/images.env and the
+# pre-commit hooks (repos frozen to commit SHAs, hook images identical to the CI pins).
 # Runs locally and in the CI "IaC & workflow scan" job.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -23,7 +24,7 @@ ok "Dockerfile pins: $(grep -cE '^\s*FROM\s' Dockerfile) FROM lines + syntax fro
 
 # 2. docker-compose.yml (the app image is built locally and is allowed to be a variable)
 while IFS= read -r line; do
-  [[ "${line}" == *"@sha256:"* || "${line}" == *'${APP_IMAGE'* ]] || bad "compose: image without digest: ${line}"
+  [[ "${line}" == *"@sha256:"* || "${line}" == *"\${APP_IMAGE"* ]] || bad "compose: image without digest: ${line}"
 done < <(grep -E '^\s*image:' docker-compose.yml)
 compose_pg="$(grep -oE 'postgres:[^ "]+' docker-compose.yml | head -1)"
 ok "docker-compose.yml pins (postgres ${compose_pg%%@*})"
@@ -46,5 +47,17 @@ while IFS= read -r line; do
   [[ "${line}" == *"@sha256:"* ]] || bad "images.env: not pinned: ${line}"
 done < <(grep -E '^[A-Z_]+_IMAGE=' scripts/lib/images.env)
 ok "scripts/lib/images.env: $(grep -cE '^[A-Z_]+_IMAGE=' scripts/lib/images.env) scanner images pinned"
+
+# 5. pre-commit hooks: docker images must equal the CI pins; remote repos pinned to a commit SHA
+if [[ -f .pre-commit-config.yaml ]]; then
+  while IFS= read -r img; do
+    grep -qF "\"${img}\"" scripts/lib/images.env ||
+      bad ".pre-commit-config.yaml: ${img} does not match scripts/lib/images.env"
+  done < <(grep -oE '[a-z0-9./-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}' .pre-commit-config.yaml)
+  while IFS= read -r rev; do
+    [[ "${rev}" =~ rev:\ [0-9a-f]{40}\ +#\ frozen: ]] || bad ".pre-commit-config.yaml: unpinned ${rev}"
+  done < <(grep -E '^\s+rev:' .pre-commit-config.yaml | sed 's/^ *//')
+  ok ".pre-commit-config.yaml: hook repos frozen to SHAs, images match CI pins"
+fi
 
 exit "${fail}"

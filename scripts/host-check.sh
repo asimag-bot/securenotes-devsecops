@@ -10,7 +10,7 @@ ver() { if have "$1"; then "$@" 2>/dev/null | head -n1; else echo "not installed
 
 echo "== Host =="
 row "user" "$(id -un) (uid $(id -u))"
-row "OS" "$(. /etc/os-release && echo "${PRETTY_NAME}")"
+row "OS" "$(sed -n 's/^PRETTY_NAME="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/os-release)"
 row "kernel / arch" "$(uname -r) / $(uname -m)"
 row "CPU" "$(nproc) vCPU"
 row "RAM" "$(free -h | awk '/^Mem:/ {print $2 " total, " $7 " available"}')"

@@ -1,0 +1,16 @@
+# Gitleaks configuration (used by the pre-commit hook and the CI secret scan).
+# Start from the full default rule set; no global allowlists — a false positive gets a single,
+# reasoned `gitleaks:allow` comment on that line and an entry in docs/accepted-risks.md.
+title = "SecureNotes gitleaks config"
+
+[extend]
+useDefault = true
+
+# Extra rule: a hard-coded Flask SECRET_KEY / DB password assignment in code or config.
+[[rules]]
+id = "securenotes-hardcoded-app-secret"
+description = "Hard-coded SECRET_KEY or DB/POSTGRES password value"
+regex = '''(?i)\b(?:SECRET_KEY|DB_PASSWORD|POSTGRES_PASSWORD)\b["']?\s*[:=]\s*["']?([A-Za-z0-9_\-+/=]{16,})'''
+secretGroup = 1
+entropy = 3.0
+keywords = ["secret_key", "db_password", "postgres_password"]

@@ -11,7 +11,7 @@
 # Reports: reports/ (gitignored). Exit code 1 if any gate fails.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# shellcheck source=lib/images.env
+# shellcheck source=scripts/lib/images.env
 source scripts/lib/images.env
 
 IMAGE="${1:-securenotes:local}"
@@ -49,12 +49,14 @@ gate "Checkov (Dockerfile)" $?
 set -e
 
 step "Verify Trivy image signature (cosign, keyless)"
-cosign verify --certificate-identity "${TRIVY_SIGNER}" \
+if cosign verify --certificate-identity "${TRIVY_SIGNER}" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  "${TRIVY_IMAGE}" >/dev/null 2>&1 && echo "signature OK: ${TRIVY_SIGNER}" || {
+  "${TRIVY_IMAGE}" >/dev/null 2>&1; then
+  echo "signature OK: ${TRIVY_SIGNER}"
+else
   echo "Trivy image signature could NOT be verified — refusing to run it." >&2
   exit 1
-}
+fi
 
 trivy() {
   docker run --rm "${as_me[@]}" -e TRIVY_CACHE_DIR=/cache -v "${TRIVY_CACHE}:/cache" \

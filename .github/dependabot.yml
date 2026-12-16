@@ -1,0 +1,53 @@
+# Dependabot: weekly version updates for every place this repo pins a dependency.
+# - Updates are grouped (one PR per ecosystem for minor+patch) so CI runs fewer times.
+# - cooldown: a NEW release is only proposed after 7 days. Most malicious releases (e.g. the
+#   March-2026 Trivy compromise) are found and pulled within days. Security updates ignore the
+#   cooldown and arrive immediately.
+# - Every PR still has to pass the full security pipeline before it can be merged.
+version: 2
+
+updates:
+  - package-ecosystem: pip            # requirements*.in -> pip-compile with hashes
+    directories: ["/", "/scripts/evidence"]
+    schedule: { interval: weekly, day: monday }   # UTC
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: "deps(pip)" }
+    groups:
+      python-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker         # Dockerfile base image + syntax frontend (by digest)
+    directory: "/"
+    schedule: { interval: weekly, day: monday }   # UTC
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: "deps(docker)" }
+    groups:
+      docker-images:
+        patterns: ["*"]
+
+  - package-ecosystem: docker-compose # postgres image in docker-compose.yml (by digest)
+    directory: "/"
+    schedule: { interval: weekly, day: monday }   # UTC
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: "deps(compose)" }
+    groups:
+      compose-images:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions # actions pinned by commit SHA (+ version comment)
+    directory: "/"
+    schedule: { interval: weekly, day: monday }   # UTC
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: "deps(actions)" }
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pre-commit     # hook repos frozen to commit SHAs
+    directory: "/"
+    schedule: { interval: weekly, day: monday }   # UTC
+    cooldown: { default-days: 7 }
+    commit-message: { prefix: "deps(pre-commit)" }
+    groups:
+      pre-commit-hooks:
+        patterns: ["*"]

@@ -1,0 +1,71 @@
+# pre-commit: fast checks on every `git commit`, before code leaves the laptop.
+# Install once:  .venv/bin/pre-commit install
+# Run on all files: .venv/bin/pre-commit run --all-files
+#
+# Remote hooks are pinned to a commit SHA (`pre-commit autoupdate --freeze`), so a moved tag
+# cannot change what runs.
+# NOTE: hooks can be skipped with `git commit --no-verify` — that is why CI is the real gate.
+minimum_pre_commit_version: "4.0.0"
+default_install_hook_types: [pre-commit]
+fail_fast: false
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
+    hooks:
+      - id: detect-private-key
+      - id: check-added-large-files
+        args: ["--maxkb=1024"]
+      - id: check-merge-conflict
+      - id: check-yaml
+        args: ["--allow-multiple-documents"]
+      - id: check-json
+      - id: check-toml
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: end-of-file-fixer
+        exclude: ^docs/evidence/
+      - id: trailing-whitespace
+        exclude: ^docs/evidence/
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+        exclude: ^docs/evidence/   # raw terminal transcripts stay exactly as captured
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 38633d9dcfcefeec97cfd6ca7d3466f08dd696d4  # frozen: v0.17.7
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: a6564f5d57444e123433a5c9af733e3975c77229  # frozen: v0.11.0.1-1
+    hooks:
+      - id: shellcheck
+        args: ["--external-sources"]   # follow `source` files named in directives
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # frozen: v1.33.1
+    hooks:
+      - id: zizmor
+
+  # Local hooks run the SAME digest-pinned images as CI (scripts/lib/images.env; check-pins
+  # verifies the copies agree). Gitleaks' own hook builds from source and its v8.30.1 tag is not
+  # on the default branch (autoupdate would pick v8.30.0), so the release image is used instead.
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks (staged changes, pinned image)
+        language: docker_image
+        entry: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git --pre-commit --staged --redact --verbose --no-banner --config .gitleaks.toml
+        pass_filenames: false
+      - id: hadolint
+        name: hadolint (pinned image, same as CI)
+        language: docker_image
+        entry: hadolint/hadolint:v2.16.1@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d hadolint --failure-threshold style
+        files: (^|/)Dockerfile$
+      - id: check-pins
+        name: images pinned by digest
+        language: system
+        entry: scripts/check-pins.sh
+        pass_filenames: false
+        files: (^|/)(Dockerfile|docker-compose\.yml|images\.env)$|^deploy/k8s/
