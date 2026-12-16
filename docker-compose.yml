@@ -51,7 +51,7 @@ services:
         limits: { cpus: "1.0", memory: 256M, pids: 256 }
 
   db-init:
-    # One-shot: creates the schema, then exits (same as the Kubernetes init container).
+    # One-shot: creates the schema, then exits; `app` starts only after it has succeeded.
     <<: [*hardening, *app-image]
     command: ["python", "-m", "app.initdb"]
     restart: "no"
@@ -79,9 +79,10 @@ services:
       DB_NAME: ${POSTGRES_DB:-securenotes}
       DB_USER: ${POSTGRES_USER:-securenotes}
       DB_PASSWORD_FILE: /run/secrets/db_password
-      # Local runs use plain HTTP, so the session cookie cannot be "Secure" here.
-      # In Kubernetes the app is served over HTTPS and keeps the secure default.
-      SESSION_COOKIE_SECURE: "false"
+      # Local runs use plain HTTP, so by default the session cookie is not "Secure" here.
+      # SESSION_COOKIE_SECURE=true docker compose up -d app  shows the production cookie
+      # (__Host- prefix + Secure), which is the app's default outside this local stack.
+      SESSION_COOKIE_SECURE: "${SESSION_COOKIE_SECURE:-false}"
       TRUSTED_PROXY_COUNT: "0"
     secrets: [db_password, secret_key]
     tmpfs:

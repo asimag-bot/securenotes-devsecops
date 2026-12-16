@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# web-capture.sh — screenshot a public web page into docs/screenshots/NN-name.png with headless
-# Chromium from the official Playwright image (pinned by digest in scripts/lib/images.env).
+# web-capture.sh — screenshot a web page (a public one, or the app on the local compose stack)
+# into docs/screenshots/NN-name.png with headless Chromium from the official Playwright image
+# (pinned by digest in scripts/lib/images.env).
 # The container is the sandbox (Chromium's own sandbox is off, as in Playwright's default).
 # Usage: scripts/evidence/web-capture.sh NN-name URL [WIDTHxHEIGHT]   (default 1440x900)
 set -euo pipefail
@@ -11,8 +12,11 @@ name="$1"
 url="$2"
 size="${3:-1440x900}"
 mkdir -p docs/screenshots
+# Local pages (the compose stack on 127.0.0.1) need the host network; public pages do not.
+net=()
+[[ "${url}" =~ ^https?://(127\.0\.0\.1|localhost)[:/] ]] && net=(--network host)
 # shellcheck disable=SC2016  # $1..$3 are expanded by the inner bash, not here
-docker run --rm --init --ipc=host --user "$(id -u):$(id -g)" -e HOME=/tmp \
+docker run --rm --init --ipc=host "${net[@]}" --user "$(id -u):$(id -g)" -e HOME=/tmp \
   -v "${PWD}/docs/screenshots:/out" "${PLAYWRIGHT_IMAGE}" \
   bash -c 'exec "$(ls -d /ms-playwright/chromium-*/chrome-linux*/chrome | head -1)" --headless=new \
     --no-sandbox --disable-gpu --hide-scrollbars --force-device-scale-factor=2 \

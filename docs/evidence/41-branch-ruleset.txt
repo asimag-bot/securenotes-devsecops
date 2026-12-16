@@ -1,6 +1,17 @@
-updated ruleset main (#29652684)
-Rules now enforced on main:
-  - deletion
-  - non_fast_forward
-  - pull_request
-  - required_status_checks: Security gate, CodeQL (python), CodeQL (actions)
+Ruleset "main" (#29652684), read back from the GitHub API
+  enforcement:   active
+  applies to:    ~DEFAULT_BRANCH  (= main)
+  bypass actors: none (nobody can skip these rules, not even an admin)
+
+Rules:
+  ✔ deletion                 main cannot be deleted
+  ✔ non_fast_forward         no force push (history cannot be rewritten)
+  ✔ pull_request             every change goes through a pull request
+                             approvals required: 0, merge method: squash
+  ✔ required_status_checks   these checks must pass before merging:
+      - Security gate      accepted only from app 15368 (GitHub Actions)
+      - CodeQL (python)    accepted only from app 15368 (GitHub Actions)
+      - CodeQL (actions)   accepted only from app 15368 (GitHub Actions)
+
+Rules GitHub applies to the branch main right now:
+  deletion, non_fast_forward, pull_request, required_status_checks

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# smoke-test.sh — end-to-end check of a RUNNING SecureNotes instance (local, compose or cluster).
+# smoke-test.sh — end-to-end check of a RUNNING SecureNotes instance (local or docker compose).
 #
 # Usage: scripts/smoke-test.sh [BASE_URL] [METRICS_URL]
 #   BASE_URL     default http://127.0.0.1:8080
 #   METRICS_URL  optional, e.g. http://127.0.0.1:9200/metrics (internal metrics port)
-#   INSECURE=1   accept a self-signed certificate (cluster ingress with the local CA)
+#   INSECURE=1   accept a self-signed certificate (an HTTPS URL signed by a local CA)
 #
 # Creates two throwaway users with random passwords (never printed). Exit code 1 on any failure.
 set -euo pipefail

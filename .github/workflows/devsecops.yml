@@ -165,6 +165,10 @@ jobs:
           for f in requirements.txt requirements-dev.txt; do
             pip-audit -r "$f" --require-hashes --disable-pip --progress-spinner off \
               -f json -o "reports/pip-audit-${f%.txt}.json" || true
+            # pip-audit exits 1 both when it finds vulnerabilities and when it crashes, and a crash
+            # writes no report. Fail closed: every requirements file must produce a valid report.
+            jq -e '.dependencies | type == "array"' "reports/pip-audit-${f%.txt}.json" >/dev/null \
+              || { echo "::error::pip-audit produced no valid report for $f"; exit 1; }
           done
           fixable=$(jq -s '[.[].dependencies[].vulns[]? | select(.fix_versions | length > 0)] | length' reports/pip-audit-*.json)
           echo "fixable=${fixable}" >> "$GITHUB_OUTPUT"

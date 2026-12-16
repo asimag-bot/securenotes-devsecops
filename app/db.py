@@ -14,7 +14,7 @@ from sqlalchemy.pool import StaticPool
 log = logging.getLogger(__name__)
 
 # Arbitrary constant: the PostgreSQL advisory-lock key that serialises schema creation when
-# several pods start at the same time.
+# several containers or processes start at the same time.
 SCHEMA_LOCK_KEY = 7_240_001
 
 

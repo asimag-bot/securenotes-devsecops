@@ -1,0 +1,24 @@
+PR #2: DEMO (SAST): SQL injection in note search — must be blocked
+Merge state reported by GitHub: BLOCKED
+
+-- Required checks (ruleset on main) --
+  Security gate      ✘ fail
+  CodeQL (actions)   ✔ pass
+  CodeQL (python)    ✔ pass
+
+-- Lines added by the PR --
+  app/notes.py      + from sqlalchemy import or_, select, text
+  app/notes.py      + @bp.route("/notes/search-by-title")
+  app/notes.py      + @login_required
+  app/notes.py      + def search_by_title() -> Any:
+  app/notes.py      +     # DEMO - deliberately vulnerable (SAST scenario, must never be merged): the user's input is
+  app/notes.py      +     # pasted straight into the SQL text, so ?title=' OR '1'='1 returns every user's notes.
+  app/notes.py      +     title = request.args.get("title", "")
+  app/notes.py      +     sql = f"SELECT id, title FROM notes WHERE user_id = {g.user.id} AND title = '{title}'"
+  app/notes.py      +     rows = get_db().execute(text(sql)).mappings().all()
+  app/notes.py      +     return {"notes": [dict(row) for row in rows]}
+
+-- Code-scanning alerts that are NEW in this PR (not on main) --
+  CodeQL      py/sql-injection         high     app/notes.py:122
+  Semgrep OSS avoid-sqlalchemy-text    error    app/notes.py:122
+  Semgrep OSS tainted-sql-string       error    app/notes.py:121

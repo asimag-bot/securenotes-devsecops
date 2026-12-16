@@ -17,6 +17,11 @@ for p in / /app /tmp /run/metrics; do
   if touch "$p/.probe" 2>/dev/null; then rm -f "$p/.probe"; echo "writable:     $p"; else echo "NOT writable: $p"; fi
 done'
 echo
+echo "== No pip and no setuid/setgid programs (checked as the app user)"
+docker compose exec -T app sh -c 'python -c "import importlib.util as u; print(\"pip module:   \" + (\"present\" if u.find_spec(\"pip\") else \"not installed\"))"
+command -v pip pip3 >/dev/null 2>&1 && echo "pip command:  present" || echo "pip command:  not found"
+echo "setuid/setgid files: $(find / -xdev -type f -perm /6000 2>/dev/null | wc -l)"'
+echo
 echo "== Secrets are files, not environment variables"
 docker compose exec -T app sh -c 'ls -l /run/secrets
 echo "secret-related environment variables (they only hold file paths):"

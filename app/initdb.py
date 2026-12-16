@@ -1,8 +1,9 @@
 """Create the database schema: `python -m app.initdb`.
 
-Runs as a Kubernetes init container (and as a one-shot service in docker compose) before the
-web server starts. It needs only the DB_* variables, not SECRET_KEY. Safe to run from several
-pods at once: a PostgreSQL advisory lock serialises the CREATE TABLE statements.
+Runs as the one-shot `db-init` service in docker compose before the web server starts (in the
+planned Kubernetes deployment, future work: an init container). It needs only the DB_*
+variables, not SECRET_KEY. Safe to run from several containers at once: a PostgreSQL advisory
+lock serialises the CREATE TABLE statements.
 """
 
 from __future__ import annotations

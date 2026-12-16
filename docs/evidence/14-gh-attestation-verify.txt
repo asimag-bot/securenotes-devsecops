@@ -1,4 +1,9 @@
-Loaded digest sha256:18e3e6ac728da668f0b1db3d775574dc0a62f88968ffff7baa2fcee0a006f641 for oci://ghcr.io/asimag-bot/securenotes-devsecops@sha256:18e3e6ac728da668f0b1db3d775574dc0a62f88968ffff7baa2fcee0a006f641
+Image pushed by run 49697298420 (digest from the run's log):
+  ghcr.io/asimag-bot/securenotes-devsecops@sha256:424d6e23a69700fdfa290eaa0b24accacd88c84709d0542617fa8edfe6c99474
+
+$ gh attestation verify oci://<image> --repo asimag-bot/securenotes-devsecops \
+    --signer-workflow asimag-bot/securenotes-devsecops/.github/workflows/devsecops.yml
+Loaded digest sha256:424d6e23a69700fdfa290eaa0b24accacd88c84709d0542617fa8edfe6c99474 for oci://ghcr.io/asimag-bot/securenotes-devsecops@sha256:424d6e23a69700fdfa290eaa0b24accacd88c84709d0542617fa8edfe6c99474
 Loaded 1 attestation from GitHub API
 
 The following policy criteria will be enforced:

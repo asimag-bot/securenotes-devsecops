@@ -1,7 +1,9 @@
-"""Kubernetes probes.
+"""Health endpoints.
 
-/healthz (liveness): the process is up. It deliberately does NOT touch the database, so a
-database outage does not make Kubernetes restart healthy app pods.
+/healthz (liveness): the process is up. The image's HEALTHCHECK (`python -m app.healthcheck`)
+calls it, so Docker and `docker compose up --wait` see whether the app container is healthy.
+It deliberately does NOT touch the database, so a database outage does not mark a healthy app
+container as unhealthy (or, in the planned Kubernetes deployment, restart healthy pods).
 /readyz (readiness): the app can serve traffic, i.e. the database answers.
 """
 

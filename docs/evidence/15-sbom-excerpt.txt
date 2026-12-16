@@ -1,3 +1,7 @@
+Image pushed by run 49697298420 (digest from the run's log):
+  ghcr.io/asimag-bot/securenotes-devsecops@sha256:424d6e23a69700fdfa290eaa0b24accacd88c84709d0542617fa8edfe6c99474
+
+$ cosign verify-attestation <image> --type cyclonedx (same identity + issuer) | decode
 SBOM format: CycloneDX 1.7   components: 2831
 
 Python packages in the image (excerpt):
