@@ -18,8 +18,6 @@ flowchart LR
   ci -->|SAST, SCA, secrets,<br/>IaC, tests, image scan| gate{Security gate}
   gate -->|pass + ruleset| main[merge to main]
   main --> img[Signed image + SBOM<br/>+ provenance in GHCR]
-  img --> gitops[gitops branch<br/>image digest]
-  gitops -.->|not in this delivery| k8s[Kubernetes runtime:<br/>Argo CD, Kyverno]
 ```
 
 **Scope of this delivery:** SAST + SCA pipeline and its scenarios. Not included: DAST, the
@@ -34,9 +32,9 @@ Kubernetes runtime (k3s, Argo CD, Kyverno admission, Sealed Secrets) and monitor
 | Dependencies | Python deps pinned with hashes, every image pinned by digest, every Action pinned by commit SHA, Dependabot with a 7-day cooldown |
 | Container | Multi-stage build, non-root uid 10001, read-only root filesystem, all capabilities dropped, no pip/setuid binaries, health check |
 | Developer laptop | pre-commit: Gitleaks, Ruff, Hadolint, ShellCheck, zizmor, pin checks |
-| CI/CD | **SAST:** Semgrep, CodeQL, Gitleaks (secrets), Checkov, Hadolint, kubeconform, zizmor, actionlint, Kyverno CLI · **SCA:** pip-audit, Trivy (dependencies + image), Syft SBOM — SARIF to code scanning, one security gate |
+| CI/CD | **SAST:** Semgrep, CodeQL, Gitleaks (secrets), Checkov, Hadolint, zizmor, actionlint · **SCA:** pip-audit, Trivy (dependencies + image), Syft SBOM — SARIF to code scanning, one security gate |
 | Supply chain | Keyless cosign signatures, SBOM (Syft) and SLSA provenance attestations, zero stored secrets, branch rulesets |
-| Runtime | *Out of scope for this delivery.* Kubernetes manifests and Kyverno policies are in `deploy/` and validated in CI, but not deployed; no DAST, no runtime monitoring |
+| Runtime | *Out of scope for this delivery:* no Kubernetes deployment, no DAST, no runtime monitoring |
 
 ## Run it locally
 
@@ -62,7 +60,6 @@ Install the git hooks once: `.venv/bin/pre-commit install`.
 | `app/`, `tests/` | Flask application and its pytest suite |
 | `Dockerfile`, `docker-compose.yml`, `gunicorn.conf.py` | Container image and local stack |
 | `.github/` | Workflows (DevSecOps pipeline, CodeQL) and Dependabot |
-| `deploy/` | Kubernetes manifests and Kyverno policies (validated in CI; not deployed in this delivery) |
 | `scripts/` | Setup, scans, checks, demos and evidence capture — all idempotent |
 | `docs/` | [Report](docs/report.md), [accepted risks](docs/accepted-risks.md), [tool versions](docs/versions.md), [screenshots](docs/SCREENSHOTS.md) |
 | [`PROGRESS.md`](PROGRESS.md) | Build log: what is done, decisions, deviations |

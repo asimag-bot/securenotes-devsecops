@@ -27,15 +27,15 @@ Two words used throughout:
 - Repository protection: a ruleset on `main`, secret scanning with push protection, Dependabot,
   locked-down Actions settings.
 - On `main` only: the scanned image is published to GitHub Container Registry (GHCR) with a
-  keyless signature, an SBOM and build provenance, and its digest is committed to a `gitops` branch.
+  keyless signature, an SBOM and build provenance.
 - Four scenarios that prove the controls work (section 7).
 
 **Out of scope (decided because of the time available)**
 
 - **DAST** (dynamic testing of the running app, e.g. OWASP ZAP).
-- **Kubernetes runtime**: k3s cluster, Argo CD, Kyverno admission control, Sealed Secrets, TLS,
-  live NetworkPolicies. The Kubernetes manifests and Kyverno policies exist in `deploy/` and the
-  pipeline checks them (schema, Checkov, Kyverno CLI tests), but they are **not deployed**.
+- **Kubernetes runtime and GitOps delivery**: k3s, Argo CD, Kyverno admission control, Sealed
+  Secrets, TLS, NetworkPolicies. First drafts of the manifests, policies and a GitOps job were
+  removed again to keep the project small and easy to explain.
 - **Monitoring and runtime security**: Prometheus/Grafana, Falco.
 
 ## 2. The application and its built-in security
@@ -76,8 +76,6 @@ flowchart LR
   codeql --> rules
   rules -->|squash merge| main[main branch]
   main -->|pipeline runs again| pub["Publish the exact scanned image<br/>to GHCR + cosign signature<br/>+ SBOM + provenance"]
-  pub --> gitops[gitops branch:<br/>new image digest]
-  gitops -.->|out of scope| k8s[Kubernetes:<br/>Argo CD + Kyverno]
 ```
 
 A pull request runs the whole pipeline. The **Security gate** job turns the results of all
@@ -117,12 +115,11 @@ pull request to `main`, every push to `main`, and on demand.
 | SAST | SAST | Semgrep (rulesets: Python, Flask, OWASP Top 10, secrets) | Injection, insecure functions, risky Flask settings | any ERROR finding |
 | CodeQL (own workflow) | SAST | CodeQL `security-extended` for Python and GitHub Actions | Data-flow bugs, e.g. user input reaching SQL | the analysis fails (required check); alerts shown on the PR |
 | SCA | SCA | pip-audit (runtime + dev requirements), Trivy filesystem scan | Known CVEs in Python dependencies | pip-audit: any vulnerability **with a fix** · Trivy: fixable HIGH/CRITICAL |
-| IaC & workflow scan | SAST (config) | Checkov, Hadolint, kubeconform, Kyverno CLI, zizmor, actionlint, pin check | Insecure Dockerfile, Kubernetes and workflow settings; unpinned images/actions | any check fails |
+| IaC & workflow scan | SAST (config) | Checkov, Hadolint, zizmor, actionlint, pin check | Insecure Dockerfile and workflow settings; unpinned images/actions | any check fails |
 | Unit tests | Quality + security tests | Ruff, pytest | Failing tests, lint errors | any failure, or coverage < 80 % |
 | Build & image scan | SCA (image) | Docker Buildx, Trivy image scan, Syft | CVEs in OS packages and libraries inside the image; SBOM (SPDX + CycloneDX) | fixable HIGH/CRITICAL |
 | **Security gate** | Decision | `needs:` all jobs above | — | any job is not "success" |
 | Publish, sign & attest | Supply chain (`main` only) | GHCR, cosign (keyless), GitHub attestations | — | runs only after the gate passed |
-| Deploy via GitOps | Delivery (`main` only) | kustomize, git | — | commits the new image digest to `gitops` |
 
 The gate is **fail-closed**: a scanner that crashes counts as a failure, not as a pass.
 
@@ -154,8 +151,8 @@ The pipeline has access to the code and to the registry, so it is a target too.
   scan. A security scanner is code running inside the pipeline: it is part of the supply chain.
 - **Least privilege.** The workflow starts with `permissions: contents: read`. A job gets more only
   where needed: `security-events: write` to upload SARIF; `packages`, `id-token` and
-  `attestations: write` only in *Publish*; `contents: write` only in *Deploy via GitOps*.
-  Checkouts use `persist-credentials: false` (except the one job that pushes). No
+  `attestations: write` only in *Publish*; no job can write to the repository.
+  Checkouts use `persist-credentials: false` everywhere. No
   `pull_request_target`. The repository's default token is read-only and Actions cannot approve
   pull requests.
 - **Zero stored secrets.** GHCR login uses the short-lived `GITHUB_TOKEN`. Signing is **keyless**:
@@ -170,7 +167,6 @@ The pipeline has access to the code and to the registry, so it is a target too.
   - `main`: pull request required (0 approvals, single developer; squash merge only); required
     checks *Security gate*, *CodeQL (python)* and *CodeQL (actions)*, accepted only from the
     GitHub Actions app (id 15368) so another app cannot fake them; no force push, no deletion.
-  - `gitops`: no force push, no deletion (deployment history stays intact).
 - **Repository settings** (`scripts/github-settings.sh`): secret scanning + push protection,
   Dependabot alerts and security updates, private vulnerability reporting, fork PRs need approval.
 - **Dependabot** checks pip, Docker, Compose, Actions and pre-commit weekly (7-day cooldown;
@@ -190,8 +186,11 @@ could not write to `/tmp` inside its container. The **Security gate turned red a
 PR** — a broken scanner counts as a failure. After the fix (a private `tmpfs` for Syft) the
 second run was fully green: all six scanning jobs, the Security gate and both CodeQL jobs. The
 PR was squash-merged. The push to `main` ran the pipeline again and then published, signed and
-attested the image and wrote the deployment commit:
-⟪TBD: main run 49694604130 — conclusion + URL; published image digest; gitops commit SHA⟫.
+attested the image ([main run 49694604130](https://github.com/asimag-bot/securenotes-devsecops/actions/runs/49694604130): all jobs ✅; image
+digest in section 11). Both verifications also pass from the student's machine (screenshots
+13–15). That first run still had a GitOps job that wrote the digest to a `gitops` branch; it was
+removed afterwards together with the Kubernetes files, because nothing deploys from that branch
+in this scope. Screenshots 02–03 show a green run on `main`.
 
 **Evidence:** `02-pipeline-green.png`, `03-security-gate-summary.png`, `13-cosign-verify.png`,
 `14-gh-attestation-verify.png`, `15-sbom-excerpt.png`.
@@ -237,7 +236,12 @@ developer skipped the local hooks, which would have stopped it (Ruff `S608`).
 **What happened.** Before pushing, Semgrep with the CI rulesets reported **2 ERROR** findings:
 `tainted-sql-string` (line 121: user input flows into an SQL string) and `avoid-sqlalchemy-text`
 (line 122: raw SQL passed to `text()`). In the pipeline:
-⟪TBD: PR #2 run URL + job results — expected: SAST ❌ (Semgrep 2 ERROR), Unit tests ❌ (Ruff S608), CodeQL alert py/sql-injection on the diff, Security gate ❌, "Merging is blocked"⟫.
+[PR #2](https://github.com/asimag-bot/securenotes-devsecops/pull/2), [run 49695075139](https://github.com/asimag-bot/securenotes-devsecops/actions/runs/49695075139): **SAST ❌** (Semgrep:
+2 ERROR), **Unit tests ❌** (Ruff S608: "possible SQL injection vector through string-based query
+construction"), **Security gate ❌**; secrets scan, SCA, IaC and the image scan stayed green, and
+publishing was skipped. Code scanning on the PR also shows CodeQL `py/sql-injection` (high) at
+`app/notes.py:122` next to the two Semgrep errors. GitHub marks the PR **Merging is blocked**
+(screenshots 39, 04, 05).
 
 **How to fix it.** Use the ORM with bound parameters, as the real search route does:
 `select(Note).where(Note.user_id == g.user.id, Note.title == title)`.
@@ -265,7 +269,14 @@ a vulnerability for that version, so the scanners would rightly stay green. A de
 checked against the real databases, not against memory.
 
 **What happened.**
-⟪TBD: PR #3 URL + run URL + job results — expected: SCA ❌ (pip-audit lists the 3 CVEs with fix versions), Trivy fs/image list them as MEDIUM (below their HIGH/CRITICAL gate), Security gate ❌, "Merging is blocked"⟫.
+[PR #3](https://github.com/asimag-bot/securenotes-devsecops/pull/3), [run 49695522748](https://github.com/asimag-bot/securenotes-devsecops/actions/runs/49695522748): **SCA ❌** — pip-audit
+reported the three Jinja2 advisories (6 entries, each fixed in 3.1.5 or 3.1.6); **Security gate ❌**.
+Everything else stayed green, including the unit tests: the old version still *works*, which is
+exactly why such problems go unnoticed without SCA. Trivy found the same CVEs in
+`requirements.txt` and inside the image, but its own severity label for them is MEDIUM, so its
+HIGH/CRITICAL gate did not fire (GitHub's code-scanning list shows two of them as "high" because
+it uses the CVSS score). The stricter pip-audit rule — any vulnerability that has a fix — is what
+blocked the PR. GitHub marks it **Merging is blocked** (screenshots 40, 42).
 
 **How to fix it.** Upgrade to the fixed version (Dependabot opens such pull requests
 automatically for `main`).
@@ -294,13 +305,12 @@ Legend: ✅ done · ❌ not met · ➖ out of scope by decision
 | SCA in CI: pip-audit, Trivy (filesystem + image), SBOM | ✅ | 02, 03, 15 |
 | Findings per tool in Security → Code scanning (SARIF) | ✅ | 05, 06 |
 | Ruleset on `main` (PR, required checks, no force push/deletion) | ✅ | 41 |
-| Security gate + ruleset block an insecure change (SAST, PR #2) | ⟪TBD: ✅ once PR #2 is red and blocked⟫ | 39, 04, 05 |
-| Security gate + ruleset block a vulnerable dependency (SCA, PR #3) | ⟪TBD: ✅ once PR #3 is red and blocked⟫ | 40, 42 |
-| Image published by digest, keyless-signed, SBOM + provenance attested, verified locally | ⟪TBD: main run result⟫ | 13, 14, 15 |
-| Deployment commit on the `gitops` branch | ⟪TBD: main run result⟫ | — |
+| Security gate + ruleset block an insecure change (SAST, PR #2) | ✅ | 39, 04, 05 |
+| Security gate + ruleset block a vulnerable dependency (SCA, PR #3) | ✅ | 40, 42 |
+| Image published by digest, keyless-signed, SBOM + provenance attested, verified locally | ✅ | 13, 14, 15 |
 | Zero stored secrets in CI | ✅ | 38 |
 | DAST (OWASP ZAP) | ➖ | — |
-| Kubernetes runtime (k3s, Argo CD, Kyverno admission, Sealed Secrets, TLS, NetworkPolicies) | ➖ manifests and policies validated in CI only | — |
+| Kubernetes runtime and GitOps delivery (k3s, Argo CD, Kyverno admission, Sealed Secrets, TLS, NetworkPolicies) | ➖ out of scope | — |
 | Monitoring and runtime security (Prometheus/Grafana, Falco) | ➖ | — |
 
 ## 9. Accepted risks
@@ -324,9 +334,9 @@ documented one by one, with a date and a "revisit when", in
 
 - **DAST:** add an OWASP ZAP baseline scan of the running container (a trial run before the scope
   cut found 0 failures and 5 warnings).
-- **Kubernetes deployment:** k3s with Argo CD pulling the `gitops` branch; Kyverno admission
-  policies (already in `deploy/policies`) so that only signed, digest-pinned, non-root images can
-  run; Sealed Secrets; TLS; NetworkPolicies.
+- **Kubernetes deployment:** a GitOps job that commits each new image digest to a `gitops`
+  branch, Argo CD on k3s pulling it, and Kyverno admission policies so that only signed,
+  digest-pinned, non-root images can run; Sealed Secrets; TLS; NetworkPolicies.
 - **Monitoring and runtime security:** Prometheus/Grafana alerts and Falco.
 - **Let CodeQL alerts block on their own** (ruleset rule "require code scanning results"), in
   addition to the Semgrep gate.
@@ -348,7 +358,7 @@ scripts/scan-local.sh                                # Hadolint, Checkov, Trivy 
 Verify the published image (anyone can do this; no key is needed):
 
 ```bash
-IMG=ghcr.io/asimag-bot/securenotes-devsecops@⟪TBD: image digest⟫
+IMG=ghcr.io/asimag-bot/securenotes-devsecops@sha256:18e3e6ac728da668f0b1db3d775574dc0a62f88968ffff7baa2fcee0a006f641
 cosign verify "$IMG" \
   --certificate-identity https://github.com/asimag-bot/securenotes-devsecops/.github/workflows/devsecops.yml@refs/heads/main \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com

@@ -10,11 +10,11 @@
 | 1 Application | done (2026-12-15) |
 | 2 Container | done (2026-12-15) |
 | 3 GitHub repository | done (2026-12-15) — https://github.com/asimag-bot/securenotes-devsecops |
-| 4 CI/CD pipeline | done (2026-12-16) — PR #1 green and squash-merged; rulesets on `main`/`gitops` applied. Main run 49694604130 (publish, sign, attest, gitops) still to be confirmed |
-| 5 Kubernetes platform | **dropped** (scope cut, decision 8) — manifests/policies stay in `deploy/`, validated in CI only |
+| 4 CI/CD pipeline | **done** (2026-12-16) — PR #1 green, squash-merged; main run 49694604130 green (published, signed, attested; verified locally); ruleset on `main` |
+| 5 Kubernetes platform | **dropped** (scope cut, decision 8) — `deploy/` and the GitOps job removed (decision 9) |
 | 6 Monitoring & runtime security | **dropped** (scope cut, decision 8) |
-| 7 Vulnerable PR demo | in progress — PR #2 (SAST: SQL injection), PR #3 (SCA: Jinja2 3.1.4) |
-| 8 Documentation & evidence | in progress — `docs/report.md` written; screenshots and ⟪TBD⟫ results to fill in |
+| 7 Vulnerable PR demo | **done** — PR #2 (SAST) and PR #3 (SCA) red, merging blocked; never merge them |
+| 8 Documentation & evidence | **done** — `docs/report.md`; the user still takes 04, 05, 06, 08, 09, 42 |
 
 ## Phase 0 findings (2026-12-15)
 | Check | Result |
@@ -76,6 +76,12 @@
    (k3s, Argo CD, Kyverno admission, Sealed Secrets, TLS, Prometheus/Grafana, Falco);
    `deploy/` stays and is validated by CI only. Phase 7 = demo PRs #2 (SAST) and #3 (SCA);
    Phase 8 = `docs/report.md` + reduced screenshot list.
+9. **Unused parts removed (user, 2026-12-16):** "delete DAST related things and unused things …
+   don't break anything". Removed `deploy/` (Kubernetes manifests, Kyverno policies + tests), the
+   GitOps job, the Kubernetes check steps (kustomize, Checkov k8s, kubeconform, Kyverno CLI), their
+   image pins and the `gitops` part of `scripts/github-rulesets.sh`. Verified before merging:
+   check-pins, actionlint, zizmor (0 findings, 0 suppressions), pre-commit, the full PR pipeline.
+   The `gitops` branch and its ruleset still exist on GitHub (deleting them needs the user's OK).
 
 ## User actions
 - [x] `gh auth login` done 2026-12-15: account `asimag-bot`, scopes gist, read:org, repo, workflow.
@@ -97,9 +103,7 @@
   masked) and 34 (host check) captured. `capture.sh` now also strips OSC terminal queries.
 
 ## In progress
-- Phase 7: demo PRs #2 (SAST) and #3 (SCA) — must end red with "Merging is blocked"; never merge.
-- Phase 8: `docs/report.md` — fill the ⟪TBD⟫ markers (run results, image digest) and capture
-  the screenshots in `docs/SCREENSHOTS.md`.
+- Nothing. Demo PRs #2/#3 stay open (red, blocked) as evidence — never merge them.
 
 ## Phase 4 summary (2026-12-16)
 - CI/CD pipeline. Written and validated locally (actionlint 0, zizmor pedantic 0,
@@ -114,11 +118,12 @@
   CodeQL python/actions) → squash-merged.
 - `scripts/github-rulesets.sh`: `main` = PR required (0 approvals, squash only), required checks
   "Security gate", "CodeQL (python)", "CodeQL (actions)" from the GitHub Actions app (15368), no
-  force push/deletion; `gitops` = no force push/deletion.
+  force push/deletion. (The `gitops` ruleset created at first is left on GitHub; decision 9.)
 
 ## Next
-- Confirm the main run (publish/sign/attest/gitops), then evidence 13–15; demo PR evidence
-  39/40/42 and 04/05/06; fill ⟪TBD⟫ in `docs/report.md`; merge the docs PR.
+- User: take screenshots 04, 05, 06, 08, 09, 42 (click paths in `docs/SCREENSHOTS.md`) and put
+  your name in `docs/report.md`.
+- Optional, needs the user's OK: delete the unused `gitops` branch and its ruleset on GitHub.
 
 ## Phase 1 summary (2026-12-15)
 - Flask app in `app/` (factory `app:create_app()`): register/login/logout, notes CRUD + search,

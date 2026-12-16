@@ -1,0 +1,6 @@
+updated ruleset main (#29652684)
+Rules now enforced on main:
+  - deletion
+  - non_fast_forward
+  - pull_request
+  - required_status_checks: Security gate, CodeQL (python), CodeQL (actions)
