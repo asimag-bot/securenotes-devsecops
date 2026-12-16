@@ -38,7 +38,6 @@ instance/
 # --- Scanner output (CI uploads these as artifacts) ---
 reports/
 *.sarif
-zap-out/
 
 # --- Editors / OS ---
 .idea/
@@ -48,3 +47,4 @@ zap-out/
 
 # --- Claude Code local settings ---
 .claude/settings.local.json
+rendered/

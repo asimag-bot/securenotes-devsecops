@@ -29,17 +29,26 @@ done < <(grep -E '^\s*image:' docker-compose.yml)
 compose_pg="$(grep -oE 'postgres:[^ "]+' docker-compose.yml | head -1)"
 ok "docker-compose.yml pins (postgres ${compose_pg%%@*})"
 
-# 3. Kubernetes manifests (from Phase 5 on)
+# 3. Kubernetes manifests. The base may use the kustomize placeholder `image: securenotes` only
+#    because the prod overlay maps that name to an image *digest* (set by the GitOps job).
 if [[ -d deploy/k8s ]]; then
+  section_fail=${fail}; fail=0
+  overlay=deploy/k8s/overlays/prod/kustomization.yaml
+  placeholder_ok=0
+  grep -A3 -E '^\s*- name: securenotes\s*$' "${overlay}" 2>/dev/null |
+    grep -qE 'digest: sha256:[0-9a-f]{64}' && placeholder_ok=1
   while IFS= read -r line; do
-    [[ "${line}" == *"@sha256:"* ]] || bad "deploy/k8s: image without digest: ${line}"
-  done < <(grep -rhE '^\s*-?\s*image:\s' deploy/k8s || true)
+    [[ "${line}" == *"@sha256:"* ]] && continue
+    [[ ${placeholder_ok} -eq 1 && "${line}" =~ image:\ securenotes(\ |$) ]] && continue
+    bad "deploy/k8s: image without digest: ${line}"
+  done < <(grep -rhE '^\s*-?\s*image:\s' deploy/k8s | sed 's/^ *//' || true)
   k8s_pg="$(grep -rhoE 'postgres:[^ "]+' deploy/k8s | sort -u)"
   if [[ -n "${k8s_pg}" ]]; then
     [[ "$(digest_of "${k8s_pg}")" == "$(digest_of "${compose_pg}")" ]] ||
       bad "postgres pin differs between docker-compose.yml and deploy/k8s"
   fi
-  ok "deploy/k8s pins"
+  [[ ${fail} -eq 0 ]] && ok "deploy/k8s pins (app image digest set by the prod overlay)"
+  fail=$((fail | section_fail))
 fi
 
 # 4. Scanner images

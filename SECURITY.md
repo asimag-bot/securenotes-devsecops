@@ -37,7 +37,8 @@ third-party tools that should be reported to their maintainers.
 - Secret scanning with push protection, plus a Gitleaks pre-commit hook and CI scan.
 - Every GitHub Action pinned to a full commit SHA (enforced in the repository settings);
   every container image pinned by digest; Python dependencies pinned with hashes.
-- A security pipeline (SAST, SCA, IaC, image scanning, DAST) whose gate must pass before merge.
+- A security pipeline (SAST incl. secrets and IaC, SCA incl. the container image) whose gate
+  must pass before merge.
 - Images are signed keylessly with Sigstore cosign and carry SBOM and provenance attestations;
   the cluster only admits signed images (Kyverno).
 - Accepted risks are listed, dated and reasoned in [`docs/accepted-risks.md`](docs/accepted-risks.md).

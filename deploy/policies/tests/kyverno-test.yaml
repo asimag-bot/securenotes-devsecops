@@ -1,0 +1,145 @@
+# Kyverno CLI unit tests: every policy against good and bad sample manifests.
+# Run: docker run --rm -v "$PWD/deploy/policies:/p:ro" <KYVERNO_CLI_IMAGE> test /p/tests
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: securenotes-policies
+policies:
+- ../disallow-privileged-workloads.yaml
+- ../require-hardened-containers.yaml
+- ../require-image-digest.yaml
+- ../require-resource-limits.yaml
+resources:
+- resources.yaml
+clusterResources:
+- cluster-resources.yaml
+results:
+- isValidatingPolicy: true
+  policy: disallow-privileged-workloads
+  kind: Pod
+  resources:
+  - privileged-pod
+  - hostpath-pod
+  result: fail
+- isValidatingPolicy: true
+  policy: disallow-privileged-workloads
+  kind: Pod
+  resources:
+  - good-pod
+  - root-pod
+  - weak-securitycontext-pod
+  - tag-pod
+  - untrusted-registry-pod
+  - no-limits-pod
+  result: pass
+- isValidatingPolicy: true
+  policy: disallow-privileged-workloads
+  kind: Deployment
+  resources:
+  - hostnetwork-deployment
+  result: fail
+- isValidatingPolicy: true
+  policy: disallow-privileged-workloads
+  kind: Deployment
+  resources:
+  - good-deployment
+  result: pass
+- isValidatingPolicy: true
+  policy: disallow-privileged-workloads
+  kind: Pod
+  resources:
+  - other-namespace-pod
+  result: skip
+- isValidatingPolicy: true
+  policy: require-hardened-containers
+  kind: Pod
+  resources:
+  - privileged-pod
+  - root-pod
+  - weak-securitycontext-pod
+  result: fail
+- isValidatingPolicy: true
+  policy: require-hardened-containers
+  kind: Pod
+  resources:
+  - good-pod
+  - hostpath-pod
+  - tag-pod
+  - untrusted-registry-pod
+  - no-limits-pod
+  result: pass
+- isValidatingPolicy: true
+  policy: require-hardened-containers
+  kind: Deployment
+  resources:
+  - good-deployment
+  - hostnetwork-deployment
+  result: pass
+- isValidatingPolicy: true
+  policy: require-hardened-containers
+  kind: Pod
+  resources:
+  - other-namespace-pod
+  result: skip
+- isValidatingPolicy: true
+  policy: require-image-digest
+  kind: Pod
+  resources:
+  - tag-pod
+  - untrusted-registry-pod
+  result: fail
+- isValidatingPolicy: true
+  policy: require-image-digest
+  kind: Pod
+  resources:
+  - good-pod
+  - privileged-pod
+  - hostpath-pod
+  - root-pod
+  - weak-securitycontext-pod
+  - no-limits-pod
+  result: pass
+- isValidatingPolicy: true
+  policy: require-image-digest
+  kind: Deployment
+  resources:
+  - good-deployment
+  - hostnetwork-deployment
+  result: pass
+- isValidatingPolicy: true
+  policy: require-image-digest
+  kind: Pod
+  resources:
+  - other-namespace-pod
+  result: skip
+- isValidatingPolicy: true
+  policy: require-resource-limits
+  kind: Pod
+  resources:
+  - no-limits-pod
+  result: fail
+- isValidatingPolicy: true
+  policy: require-resource-limits
+  kind: Pod
+  resources:
+  - good-pod
+  - privileged-pod
+  - hostpath-pod
+  - root-pod
+  - weak-securitycontext-pod
+  - tag-pod
+  - untrusted-registry-pod
+  result: pass
+- isValidatingPolicy: true
+  policy: require-resource-limits
+  kind: Deployment
+  resources:
+  - good-deployment
+  - hostnetwork-deployment
+  result: pass
+- isValidatingPolicy: true
+  policy: require-resource-limits
+  kind: Pod
+  resources:
+  - other-namespace-pod
+  result: skip

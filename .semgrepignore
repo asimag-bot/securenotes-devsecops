@@ -1,0 +1,10 @@
+# Paths Semgrep does not scan. Only generated/vendored content and test fixtures — never app/.
+# (A .semgrepignore replaces Semgrep's defaults, so the usual entries are repeated here.)
+.git/
+.venv/
+.venv-evidence/
+reports/
+docs/evidence/
+docs/screenshots/
+# Kyverno test fixtures are intentionally insecure sample manifests (they must be denied).
+deploy/policies/tests/

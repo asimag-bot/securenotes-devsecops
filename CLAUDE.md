@@ -10,6 +10,11 @@ signed + attested image in GHCR → `gitops` branch → Argo CD on k3s → Kyver
 NetworkPolicies → Prometheus/Grafana + Falco). No live demo: evidence = screenshots + reports.
 The student must be able to explain every part, so explain decisions in plain English.
 
+**Scope decisions by the user (override the brief):** 2026-12-16 — **no DAST**: the brief's ZAP
+job, `.zap/rules.tsv` and screenshot 16 are intentionally dropped; the pipeline is SAST (Semgrep,
+CodeQL, Gitleaks, IaC/workflow checks) + SCA (pip-audit, Trivy fs/image, SBOM) + tests. Do not
+re-add DAST.
+
 ## How to work
 - Work through the phases (brief §6) in order, with a todo list. End of each phase: run its
   "Done when" checks, commit, update PROGRESS.md, give the user 3–5 plain-English lines
@@ -50,7 +55,7 @@ GHSA-69fq-xp46-6x23) · Kyverno ≥1.20: only `policies.kyverno.io/v1` Validatin
 ImageValidatingPolicy · Cosign 3.x new bundle format — test Kyverno verification · Argo CD 3.3+
 server-side apply · CodeQL Action v4, default setup off · SHA-pinning setting blocks composite
 actions with tag refs · GHCR package must be made public; lowercase names · pushing workflows needs
-`workflow` scope · ZAP runs as uid 1000 · Falco on k3s: `/run/k3s/containerd/containerd.sock`,
+`workflow` scope · Falco on k3s: `/run/k3s/containerd/containerd.sock`,
 modern eBPF · gunicorn multiprocess Prometheus metrics · Postgres non-root: PGDATA subdir +
 emptyDirs · no `bitnamicharts/*` · amd64 host (no multi-arch needed).
 
