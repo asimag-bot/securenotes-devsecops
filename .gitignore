@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+# local credentials for docker compose (scripts/gen-env.sh)
+.secrets/
 *.pem
 *.key
 *.p12

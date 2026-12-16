@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import secrets
 from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy.engine import URL, make_url
@@ -39,6 +40,21 @@ def _int(env: dict[str, str], name: str, default: int) -> int:
         raise ConfigError(f"{name} must be an integer") from exc
 
 
+def secret(env: dict[str, str], name: str) -> str:
+    """Read a secret from the file named by NAME_FILE (preferred) or from NAME.
+
+    Files are how Docker and Kubernetes mount secrets; unlike environment variables they do not
+    show up in `docker inspect`, /proc/<pid>/environ or crash reports.
+    """
+    path = env.get(f"{name}_FILE")
+    if path:
+        try:
+            return Path(path).read_text(encoding="utf-8").strip()
+        except OSError as exc:
+            raise ConfigError(f"Cannot read {name}_FILE") from exc
+    return env.get(name, "")
+
+
 def database_url(env: dict[str, str]) -> URL:
     """Build the database URL.
 
@@ -47,9 +63,9 @@ def database_url(env: dict[str, str]) -> URL:
     accepted for local development and tests.
     """
     if env.get("DB_HOST"):
-        password = env.get("DB_PASSWORD")
+        password = secret(env, "DB_PASSWORD")
         if not password:
-            raise ConfigError("DB_PASSWORD is required when DB_HOST is set")
+            raise ConfigError("DB_PASSWORD (or DB_PASSWORD_FILE) is required when DB_HOST is set")
         return URL.create(
             "postgresql+psycopg",
             username=env.get("DB_USER", "securenotes"),
@@ -75,7 +91,7 @@ def load_config(env: dict[str, str] | None = None) -> dict[str, Any]:
     if production and _bool(env, "FLASK_DEBUG", False):
         raise ConfigError("Debug mode must not be enabled in production")
 
-    secret_key = env.get("SECRET_KEY", "")
+    secret_key = secret(env, "SECRET_KEY")
     if production and len(secret_key) < MIN_SECRET_KEY_LENGTH:
         raise ConfigError(
             f"SECRET_KEY is required in production (at least {MIN_SECRET_KEY_LENGTH} characters)"

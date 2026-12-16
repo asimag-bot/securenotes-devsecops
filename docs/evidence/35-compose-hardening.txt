@@ -1,0 +1,30 @@
+== Services
+SERVICE   STATE     STATUS
+app       running   Up 5 minutes (healthy)
+db        running   Up 6 minutes (healthy)
+db-init   exited    Exited (0) 5 minutes ago
+
+== Container settings (docker inspect)
+app: user=10001:10001 read-only-rootfs=true cap-drop=[ALL] no-new-privileges:true mem-limit=402653184
+db: user=70:70 read-only-rootfs=true cap-drop=[ALL] no-new-privileges:true mem-limit=268435456
+
+== Inside the app container (PID 1)
+Uid:	10001	10001	10001	10001
+CapEff:	0000000000000000
+NoNewPrivs:	1
+NOT writable: /
+NOT writable: /app
+writable:     /tmp
+writable:     /run/metrics
+
+== Secrets are files, not environment variables
+total 8
+-r--r--r-- 1 1000 1000 43 Dec 16 00:26 db_password
+-r--r--r-- 1 1000 1000 64 Dec 16 00:26 secret_key
+secret-related environment variables (they only hold file paths):
+  DB_PASSWORD_FILE=/run/secrets/db_password
+  SECRET_KEY_FILE=/run/secrets/secret_key
+
+== Published ports (localhost only)
+127.0.0.1:8080
+127.0.0.1:9200

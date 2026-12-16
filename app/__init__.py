@@ -1,24 +1,32 @@
-"""SecureNotes application factory."""
+"""SecureNotes application factory.
+
+The web modules are imported inside create_app(), so importing a small helper such as
+`python -m app.initdb` (the database init container) does not load the whole web application,
+its rate limiter or its Prometheus metrics.
+"""
 
 from __future__ import annotations
 
 import logging
 import secrets
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from flask import Flask, g, request
-from werkzeug.middleware.proxy_fix import ProxyFix
-
-from app import auth, db, errors, health, metrics, notes, security
-from app.config import load_config
-from app.extensions import csrf, limiter
-from app.logging_setup import configure_logging, request_context
+if TYPE_CHECKING:
+    from flask import Flask
 
 log = logging.getLogger("securenotes.request")
 
 
 def create_app(overrides: dict[str, Any] | None = None, env: dict[str, str] | None = None) -> Flask:
+    from flask import Flask, g, request
+    from werkzeug.middleware.proxy_fix import ProxyFix
+
+    from app import auth, db, errors, health, metrics, notes, security
+    from app.config import load_config
+    from app.extensions import csrf, limiter
+    from app.logging_setup import configure_logging, request_context
+
     app = Flask(__name__)
     app.config.update(load_config(env))
     if overrides:

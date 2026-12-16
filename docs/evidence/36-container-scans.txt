@@ -1,0 +1,29 @@
+
+== Hadolint hadolint/hadolint:v2.16.1
+no findings
+PASS Hadolint
+
+== Checkov bridgecrew/checkov:3.4.15 (Dockerfile)
+dockerfile scan results:
+
+Passed checks: 80, Failed checks: 0, Skipped checks: 0
+
+
+PASS Checkov (Dockerfile)
+
+== Verify Trivy image signature (cosign, keyless)
+signature OK: https://github.com/aquasecurity/trivy/.github/workflows/reusable-release.yaml@refs/tags/v0.77.0
+
+== Trivy ghcr.io/aquasecurity/trivy:0.77.0 — image securenotes:local
+PASS Trivy image (fixable HIGH/CRITICAL)
+All findings by severity (fixed and unfixed):
+  HIGH: 48
+  LOW: 70
+  MEDIUM: 60
+  UNKNOWN: 22
+  (of which have a fix available: 2)
+
+== Trivy — Dockerfile misconfiguration
+PASS Trivy config (Dockerfile)
+
+All scanner gates passed. Reports in reports/

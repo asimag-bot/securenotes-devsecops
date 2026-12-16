@@ -58,3 +58,6 @@ Status: ✅ captured · ⏳ phase not reached yet · 👤 waiting for you
 | 32 | `32-security-tests.png` | The 18 security tests by name, all passing | 1 | ✅ |
 | 33 | `33-gh-auth-status.png` | GitHub CLI logged in via browser OAuth; token kept in the OS keyring and shown masked; scopes incl. `workflow` | 0 | ✅ |
 | 34 | `34-host-check.png` | `scripts/host-check.sh`: 8 GB RAM, cgroup v2, BTF present, ports 80/443/6443 free, docker without sudo, git identity | 0 | ✅ |
+| 35 | `35-compose-hardening.png` | Compose stack: uid 10001, read-only rootfs, caps dropped, secrets as files, localhost-only ports | 2 | ✅ |
+| 36 | `36-container-scans.png` | Hadolint clean, Checkov 80/0, Trivy signature verified, 0 fixable HIGH/CRITICAL | 2 | ✅ |
+| 37 | `37-smoke-test-compose.png` | 24/24 live checks against the compose stack with PostgreSQL 19 | 2 | ✅ |

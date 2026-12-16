@@ -1,0 +1,8 @@
+# Allowlist: ignore everything, then add back only what the image needs.
+# So .env, .git, tests, docs, deploy/ and local virtualenvs can never end up in the image.
+*
+!requirements.txt
+!gunicorn.conf.py
+!app/
+app/**/__pycache__
+app/**/*.pyc

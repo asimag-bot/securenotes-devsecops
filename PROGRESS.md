@@ -8,8 +8,8 @@
 |---|---|
 | 0 Environment check & plan | done |
 | 1 Application | done (2026-12-15) |
-| 2 Container | **next** (RAM raised + reboot done 2026-12-15) |
-| 3 GitHub repository | not started |
+| 2 Container | done (2026-12-15) |
+| 3 GitHub repository | **next** |
 | 4 CI/CD pipeline | not started |
 | 5 Kubernetes platform | not started |
 | 6 Monitoring & runtime security | not started |
@@ -70,8 +70,7 @@
 - [x] `gh auth login` done 2026-12-15: account `asimag-bot`, scopes gist, read:org, repo, workflow.
 - [x] Git identity set by Claude: `asimag-bot` / `352487200+asimag-bot@users.noreply.github.com`.
 - [x] VM RAM raised to 8 GB and rebooted (verified 2026-12-15, `scripts/host-check.sh`).
-- [ ] Restart Claude Code **as kali** (not from a root/`su` shell) in `~/securenotes` and say:
-      "Continue the project. Read CLAUDE.md and PROGRESS.md first."
+- [x] Claude Code restarted as kali (verified 2026-12-15: uid 1000, docker group active).
 
 ## Done
 - CLAUDE.md, PROGRESS.md, .gitignore, docs/versions.md created; git repo initialised (branch `main`,
@@ -83,10 +82,12 @@
   masked) and 34 (host check) captured. `capture.sh` now also strips OSC terminal queries.
 
 ## In progress
-- Waiting for the user to restart Claude Code as kali.
+- Phase 3: GitHub repository.
 
 ## Next
-- Phase 2 (Dockerfile, compose with postgres, Hadolint/Checkov/Trivy locally). Profile: full.
+- Phase 3: `gh repo create securenotes-devsecops --public`, README/LICENSE/SECURITY.md,
+  pre-commit (gitleaks, ruff, hadolint, shellcheck…, `pre-commit autoupdate --freeze`),
+  dependabot.yml, repo security settings via `gh api`, pre-commit blocking a test secret (evidence 17).
 
 ## Phase 1 summary (2026-12-15)
 - Flask app in `app/` (factory `app:create_app()`): register/login/logout, notes CRUD + search,
@@ -107,10 +108,35 @@
   same-origin Referer on HTTPS POSTs; ruff `target-version = py313` so the formatter does not
   emit PEP 758 syntax that SAST parsers may not support.
 
+## Phase 2 summary (2026-12-15)
+- `Dockerfile`: builder venv from hashed requirements (`--require-hashes --only-binary=:all:`, venv
+  without pip); runtime python:3.15.3-slim-trixie by digest, pip removed, uid/gid 10001
+  (`--no-log-init`), setuid bits stripped, code owned by root, HEALTHCHECK `python -m
+  app.healthcheck`, OCI labels (source, revision via build-arg). Syntax frontend pinned too.
+- `.dockerignore` is an allowlist (only requirements.txt, gunicorn.conf.py, app/).
+- `docker-compose.yml`: db (postgres 19 alpine by digest, user 70, PGDATA subdir of the volume),
+  db-init (one-shot `python -m app.initdb`), app; all read-only, cap_drop ALL,
+  no-new-privileges, memory/cpu/pids limits, tmpfs for /tmp and /run/metrics, backend network
+  `internal: true`, ports on 127.0.0.1 only. Secrets as files (`.secrets/`, compose `secrets:`).
+- App changes: `*_FILE` secret support (`SECRET_KEY_FILE`, `DB_PASSWORD_FILE`); `app/__init__.py`
+  imports web modules lazily so `python -m app.initdb` loads only config/db/models (it failed
+  writing Prometheus files on a read-only FS before). 57 tests, 97.9 % coverage.
+- Scanners (`scripts/scan-local.sh`, pinned images in `scripts/lib/images.env`): Hadolint clean,
+  Checkov 80 passed/0 failed, Trivy 0.77.0 (signature verified with cosign against the exact
+  release workflow) → 0 fixable HIGH/CRITICAL; 48 unfixed HIGH in Debian base → AR-07.
+- `scripts/check-pins.sh` (every image by digest, copies agree), `scripts/install-tools.sh`
+  (cosign v3.1.6: sha256 + `gh release verify-asset`), `scripts/gen-env.sh`.
+- Evidence 35–37 captured.
+
 ## Problems / deviations from the brief
 - RAM 1.9 GiB < 4 GB minimum (see decisions).
 - Port 80 occupied by gophish.
 - Kali's python3.15 `ensurepip` fails (bundled pip 25.1.1 wheel too old) → venv created
   `--without-pip` and pip bootstrapped from a sha256-pinned wheel (`scripts/dev-setup.sh`).
+- Brief: "credentials from `.env`". Compose cannot mount environment-sourced secrets into
+  read-only containers, and env-var secrets show in `docker inspect`; so `scripts/gen-env.sh`
+  writes the CSPRNG credentials to `.secrets/` files (mounted via compose `secrets:`) and `.env`
+  holds only non-secret settings.
+- cosign installed in Phase 2 (brief: Phase 5) because it is needed to verify the Trivy image.
 - Brief says "ask the user to fix git identity himself"; the user asked Claude to do as much as
   possible alone, so Claude sets it from the GitHub profile (noreply email) after gh login.

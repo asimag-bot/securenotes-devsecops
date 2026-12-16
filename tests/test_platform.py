@@ -31,7 +31,10 @@ PROD = {"APP_ENV": "production", "SECRET_KEY": "s" * 40, "DATABASE_URL": "sqlite
         ({**PROD, "FLASK_DEBUG": "1"}, "Debug mode must not be enabled"),
         ({**PROD, "APP_ENV": "staging"}, "APP_ENV must be one of"),
         ({"APP_ENV": "development"}, "Set DB_HOST"),
-        ({"APP_ENV": "development", "DB_HOST": "db"}, "DB_PASSWORD is required"),
+        (
+            {"APP_ENV": "development", "DB_HOST": "db"},
+            r"DB_PASSWORD \(or DB_PASSWORD_FILE\) is required",
+        ),
         ({**PROD, "TRUSTED_PROXY_COUNT": "one"}, "must be an integer"),
     ],
 )
@@ -243,3 +246,62 @@ def test_rejected_requests_are_logged_with_request_id(client: FlaskClient) -> No
     assert record.event == "csrf_rejected"
     assert record.request_id
     assert response.headers["X-Request-ID"] == record.request_id
+
+
+# --- secrets from files (Docker / Kubernetes secret mounts) ---------------------------------
+
+
+def test_secrets_can_come_from_files(tmp_path: Path) -> None:
+    key_file = tmp_path / "secret_key"
+    key_file.write_text("k" * 40 + "\n", encoding="utf-8")
+    pw_file = tmp_path / "db_password"
+    pw_file.write_text("from-a-file\n", encoding="utf-8")
+    cfg = load_config(
+        {
+            "APP_ENV": "production",
+            "SECRET_KEY_FILE": str(key_file),
+            "SECRET_KEY": "ignored-when-the-file-is-set",
+            "DB_HOST": "db",
+            "DB_PASSWORD_FILE": str(pw_file),
+        }
+    )
+    assert cfg["SECRET_KEY"] == "k" * 40  # trailing newline stripped
+    assert cfg["SQLALCHEMY_URL"].password == "from-a-file"
+
+
+def test_unreadable_secret_file_is_a_config_error(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError, match="Cannot read SECRET_KEY_FILE"):
+        load_config({**PROD, "SECRET_KEY_FILE": str(tmp_path / "missing")})
+
+
+# --- container healthcheck ----------------------------------------------------------------------
+
+
+def test_container_healthcheck(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app import healthcheck
+
+    class FakeConnection:
+        status = 200
+        fail = False
+
+        def __init__(self, host: str, port: int, timeout: float) -> None:
+            assert (host, port) == ("127.0.0.1", 8080)
+
+        def request(self, method: str, path: str) -> None:
+            assert (method, path) == ("GET", "/healthz")
+            if FakeConnection.fail:
+                raise ConnectionRefusedError
+
+        def getresponse(self) -> FakeConnection:
+            return self
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.delenv("PORT", raising=False)
+    monkeypatch.setattr(healthcheck.http.client, "HTTPConnection", FakeConnection)
+    assert healthcheck.main() == 0
+    FakeConnection.status = 503
+    assert healthcheck.main() == 1
+    FakeConnection.fail = True
+    assert healthcheck.main() == 1

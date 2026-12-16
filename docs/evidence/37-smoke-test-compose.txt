@@ -1,0 +1,33 @@
+SecureNotes smoke test against http://127.0.0.1:8080
+== Probes
+  PASS  GET /healthz returns 200
+  PASS  GET /readyz returns 200 (database reachable)
+== Security headers
+  PASS  Content-Security-Policy with default-src 'none'
+  PASS  X-Content-Type-Options: nosniff
+  PASS  X-Frame-Options: DENY
+  PASS  Referrer-Policy: same-origin
+  PASS  Permissions-Policy present
+  PASS  Cache-Control: no-store
+== Authentication
+  PASS  anonymous GET /notes redirects to login
+  PASS  register user A
+  PASS  login with a wrong password is refused (200 + generic error)
+  PASS  login user A
+  PASS  POST without CSRF token is rejected
+== Notes
+  PASS  create note redirects to /notes/<id>
+  PASS  note page shows the note
+  PASS  HTML in the title is escaped (no XSS)
+  PASS  search finds the note
+  PASS  SQL injection string in search is treated as text
+== Object-level authorisation
+  PASS  user B gets 404 for user A's note
+  PASS  user B gets 404 editing user A's note
+== Metrics
+  PASS  no /metrics on the public app port
+  PASS  internal port: request latency by endpoint/status
+  PASS  internal port: login failure counter
+  PASS  internal port: rate-limit counter
+
+Result: 24 passed, 0 failed

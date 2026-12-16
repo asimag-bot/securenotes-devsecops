@@ -1,0 +1,117 @@
+# docker-compose.yml — SecureNotes + PostgreSQL for local runs and for the DAST job in CI.
+# Hardened like production: read-only root filesystems, all Linux capabilities dropped,
+# no privilege escalation, non-root users, secrets mounted as files, the database on an
+# internal network without internet access, and ports bound to localhost only.
+#
+#   scripts/gen-env.sh                 # creates .secrets/ (random credentials) and .env (once)
+#   docker compose up -d --build --wait
+#   scripts/smoke-test.sh http://127.0.0.1:8080 http://127.0.0.1:9200/metrics
+#   docker compose down                # add -v to also delete the database volume
+name: securenotes
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+x-app-image: &app-image
+  image: ${APP_IMAGE:-securenotes:local}
+  build:
+    context: .
+    args:
+      VERSION: local
+
+services:
+  db:
+    # Keep this pin identical to deploy/k8s (scripts/check-pins.sh checks it).
+    image: postgres:19.0-alpine3.25@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89
+    <<: *hardening
+    user: "70:70" # the image's postgres user; the entrypoint never runs as root
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-securenotes}
+      POSTGRES_USER: ${POSTGRES_USER:-securenotes}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes:
+      # PGDATA defaults to /var/lib/postgresql/19/docker: a subdirectory of this volume, so
+      # initdb creates it as the postgres user (no chown needed).
+      - dbdata:/var/lib/postgresql
+    tmpfs:
+      - /var/run/postgresql:uid=70,gid=70,mode=0700,size=8m
+      - /tmp:mode=1777,size=64m
+    networks: [backend]
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\" -h 127.0.0.1"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 256M, pids: 256 }
+
+  db-init:
+    # One-shot: creates the schema, then exits (same as the Kubernetes init container).
+    <<: [*hardening, *app-image]
+    command: ["python", "-m", "app.initdb"]
+    restart: "no"
+    environment:
+      DB_HOST: db
+      DB_NAME: ${POSTGRES_DB:-securenotes}
+      DB_USER: ${POSTGRES_USER:-securenotes}
+      DB_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    tmpfs: ["/tmp:mode=1777,size=16m"]
+    networks: [backend]
+    healthcheck: { disable: true }
+    depends_on:
+      db: { condition: service_healthy }
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M, pids: 64 }
+
+  app:
+    <<: [*hardening, *app-image]
+    environment:
+      APP_ENV: production
+      SECRET_KEY_FILE: /run/secrets/secret_key
+      DB_HOST: db
+      DB_NAME: ${POSTGRES_DB:-securenotes}
+      DB_USER: ${POSTGRES_USER:-securenotes}
+      DB_PASSWORD_FILE: /run/secrets/db_password
+      # Local runs use plain HTTP, so the session cookie cannot be "Secure" here.
+      # In Kubernetes the app is served over HTTPS and keeps the secure default.
+      SESSION_COOKIE_SECURE: "false"
+      TRUSTED_PROXY_COUNT: "0"
+    secrets: [db_password, secret_key]
+    tmpfs:
+      - /tmp:mode=1777,size=64m
+      - /run/metrics:uid=10001,gid=10001,mode=0700,size=16m
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+      - "127.0.0.1:${METRICS_PORT:-9200}:9200"
+    networks: [frontend, backend]
+    depends_on:
+      db: { condition: service_healthy }
+      db-init: { condition: service_completed_successfully }
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 384M, pids: 256 }
+
+networks:
+  frontend: {}
+  backend:
+    internal: true # no route to the internet
+
+volumes:
+  dbdata: {}
+
+secrets:
+  # Random values created by scripts/gen-env.sh, mounted as files under /run/secrets: they never
+  # appear in `docker inspect` or the process environment. (Compose can only mount file-based
+  # secrets into containers with a read-only root filesystem.)
+  db_password:
+    file: ./.secrets/db_password
+  secret_key:
+    file: ./.secrets/secret_key
