@@ -1,0 +1,12 @@
+# Production overlay — the only thing Argo CD deploys (from the `gitops` branch).
+# The CI "Deploy via GitOps" job sets the image digest here with
+#   kustomize edit set image securenotes=ghcr.io/asimag-bot/securenotes-devsecops@sha256:<digest>
+# On `main` the digest below is a placeholder; it is never deployed from `main`.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- ../../base
+images:
+- digest: sha256:18e3e6ac728da668f0b1db3d775574dc0a62f88968ffff7baa2fcee0a006f641
+  name: securenotes
+  newName: ghcr.io/asimag-bot/securenotes-devsecops
