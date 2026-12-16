@@ -1,0 +1,10 @@
+Security gate — pipeline run 49697298420
+
+  ✅  Secrets scan (Gitleaks)             0
+  ✅  SAST (Semgrep)                      0 ERROR / 0 total
+  ✅  SCA (pip-audit, Trivy fs)           pip-audit 0 fixable / Trivy 0 fixable HIGH+CRIT
+  ✅  IaC & workflow scan                 0 of 5 checks failed
+  ✅  Unit tests (Ruff, pytest)           57 tests, 0 failed, coverage 99.0 %
+  ✅  Build & image scan (Trivy, Syft)    0 fixable HIGH+CRIT (200 total, see AR-07)
+
+Gate: ✅ PASS — all security jobs succeeded

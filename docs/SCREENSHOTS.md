@@ -16,16 +16,16 @@ Status: ✅ captured · ⏳ not captured yet · 👤 waiting for you
 ## Auto — Claude captures these
 | # | File | What must be visible | How | Status |
 |---|---|---|---|---|
-| 01 | `01-repo-home.png` | Repo home with README and badges | Auto (browser): `https://github.com/asimag-bot/securenotes-devsecops` | ⏳ |
-| 02 | `02-pipeline-green.png` | Pipeline graph, all jobs green on main | Auto (browser): Actions → DevSecOps Pipeline → latest `main` run | ⏳ |
-| 03 | `03-security-gate-summary.png` | Security gate summary table | Auto (browser): same run → job summary | ⏳ |
-| 13 | `13-cosign-verify.png` | `cosign verify` of the published image | Auto (terminal) — only if the main run published | ⏳ |
-| 14 | `14-gh-attestation-verify.png` | `gh attestation verify` output | Auto (terminal) — only if the main run published | ⏳ |
-| 15 | `15-sbom-excerpt.png` | SBOM excerpt | Auto (terminal) — only if the main run published | ⏳ |
+| 01 | `01-repo-home.png` | Repo home with README and badges | Auto (browser): `https://github.com/asimag-bot/securenotes-devsecops` | ✅ |
+| 02 | `02-pipeline-green.png` | Pipeline graph, all jobs green on main | Auto (browser): Actions → DevSecOps Pipeline → latest `main` run | ✅ |
+| 03 | `03-security-gate-summary.png` | Security gate table of the latest `main` run | Auto (terminal): `scripts/evidence/gate-table.sh <run-id>` rebuilds the table from the gate job's own input — GitHub shows the rendered job summary only to signed-in users (optional: Actions → latest run → scroll down) | ✅ |
+| 13 | `13-cosign-verify.png` | `cosign verify` of the published image | Auto (terminal) — only if the main run published | ✅ |
+| 14 | `14-gh-attestation-verify.png` | `gh attestation verify` output | Auto (terminal) — only if the main run published | ✅ |
+| 15 | `15-sbom-excerpt.png` | SBOM excerpt | Auto (terminal) — only if the main run published | ✅ |
 | 17 | `17-precommit-blocks-secret.png` | pre-commit hook blocking a secret (gitleaks: github-pat + custom rule) | Auto | ✅ |
-| 39 | `39-sast-pr-findings.png` | SAST demo PR #2: gate table + Semgrep/Ruff findings | Auto (terminal) | ⏳ |
-| 40 | `40-sca-pr-findings.png` | SCA demo PR #3: gate table + pip-audit findings | Auto (terminal) | ⏳ |
-| 41 | `41-branch-ruleset.png` | `scripts/github-rulesets.sh`: rules enforced on `main` | Auto (terminal) | ⏳ |
+| 39 | `39-sast-pr-findings.png` | SAST demo PR #2: gate table + Semgrep/Ruff findings | Auto (terminal) | ✅ |
+| 40 | `40-sca-pr-findings.png` | SCA demo PR #3: gate table + pip-audit findings | Auto (terminal) | ✅ |
+| 41 | `41-branch-ruleset.png` | `scripts/github-rulesets.sh`: rules enforced on `main` | Auto (terminal) | ✅ |
 
 ## You — needs your GitHub login (after the demo PRs have run)
 | # | File | What must be visible | Where (click path) | Status |
