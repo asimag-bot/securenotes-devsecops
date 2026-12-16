@@ -2,7 +2,8 @@
 
 Under gunicorn (PROMETHEUS_MULTIPROC_DIR set) each worker writes its numbers to files in that
 directory, and the gunicorn *master* serves the merged result on an internal port (see
-gunicorn.conf.py). The ingress only routes the app port, so /metrics is not public.
+gunicorn.conf.py). The app port has no /metrics, and docker compose binds the metrics port to
+127.0.0.1 only, so /metrics is not public.
 Without PROMETHEUS_MULTIPROC_DIR (tests, `flask run`) metrics are collected in-process and not
 exposed over HTTP at all.
 """

@@ -8,6 +8,7 @@
 *.key
 *.p12
 *.pfx
+# Kept from the planned Kubernetes deployment (future work); harmless safety nets.
 # Sealed Secrets controller key backups (keep OFFLINE, never in git)
 sealed-secrets-key*.yaml
 sealing-key-backup/
@@ -15,7 +16,7 @@ sealing-key-backup/
 kubeconfig*
 *.kubeconfig
 .kube/
-# local TLS material (only the SealedSecret goes in git)
+# local TLS material (private keys and certificates never go in git)
 certs/
 
 # --- Python ---

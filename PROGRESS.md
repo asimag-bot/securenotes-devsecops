@@ -82,15 +82,38 @@
    image pins and the `gitops` part of `scripts/github-rulesets.sh`. Verified before merging:
    check-pins, actionlint, zizmor (0 findings, 0 suppressions), pre-commit, the full PR pipeline.
    The `gitops` branch and its ruleset still exist on GitHub (deleting them needs the user's OK).
+10. **Screenshot set for the presentation (user, 2026-12-16):** "delete unnecessary screenshots" +
+    "are these enough?". Two independent read-only checks agreed to delete 33 (gh login), 34 (host
+    check) and 37 (compose smoke test) — not used by the report; 32 and 35 stay (the report cites
+    them). Added 24 (app UI), 25 (security headers), 43/44 (each demo PR in one view, via
+    `scripts/evidence/pr-findings.sh`); re-took 01, 03 (✔ instead of emoji boxes), 31 (57 tests)
+    and 39/40 (fresh demo-PR runs on the simplified pipeline). Repo About text updated to the real
+    scope (it still listed GitOps/k3s/Kyverno/Falco).
+    An independent examiner + presenter review then found inconsistencies an examiner would
+    catch; all fixed: 13/14/15 now verify the image of main run #7 (the run in 02/03; digest read
+    from the run's log, `scripts/evidence/verify-image.sh`); 41 is a read-only API read-back
+    (`scripts/evidence/ruleset.sh`: active, no bypass actors); 38 re-taken with VERIFY_ONLY=1;
+    25 shows the production `__Host-` cookie (compose now accepts `SESSION_COOKIE_SECURE=true`,
+    default unchanged); 35 also proves "no pip, 0 setuid/setgid files"; 43/44 add the required
+    checks and file names; new 00 (architecture diagram rendered by a digest-pinned mermaid-cli,
+    `docs/architecture.mmd`) and 45 (fail-closed gate of PR #1's first run); 01 one screen, 02
+    with the artifacts list; stale report text fixed (deploy job, checkov-k8s, Kubernetes-based
+    AR-02/AR-05, run links, digest). GitHub-UI screenshots needing the owner's login (04, 05, 06,
+    08, 09, 42) are now optional extras: the report no longer depends on them.
+11. **Presentation (user, 2026-12-16):** "give me very detailed prompt which i will give to claude
+    chat … create a zip file which all the necessary files inside it". `docs/presentation-prompt.md`
+    (slide-by-slide plan, every screenshot mapped, speaker notes, Q&A) +
+    `scripts/package-presentation.sh` (zip = prompt + tracked files except CLAUDE.md/PROGRESS.md +
+    the user's own screenshots; default `~/securenotes-presentation.zip`).
 
 ## User actions
 - [x] `gh auth login` done 2026-12-15: account `asimag-bot`, scopes gist, read:org, repo, workflow.
 - [x] Git identity set by Claude: `asimag-bot` / `352487200+asimag-bot@users.noreply.github.com`.
 - [x] VM RAM raised to 8 GB and rebooted (verified 2026-12-15, `scripts/host-check.sh`).
 - [x] Claude Code restarted as kali (verified 2026-12-15: uid 1000, docker group active).
-- [ ] Screenshots that need your GitHub login (see docs/SCREENSHOTS.md for exact click paths):
-      04 + 05 (PR #2), 06 code scanning by tool, 08 secret scanning settings, 09 Actions
-      settings, 42 (PR #3).
+- [ ] Optional screenshots that need your GitHub login (docs/SCREENSHOTS.md has the click paths):
+      most useful 04 and 42 (merge box "Merging is blocked"); also 05, 06, 08, 09. Then run
+      `scripts/package-presentation.sh` again.
 - [ ] Fill in your name in `docs/report.md` (⟪Your name⟫).
 
 ## Done
@@ -121,8 +144,9 @@
   force push/deletion. (The `gitops` ruleset created at first is left on GitHub; decision 9.)
 
 ## Next
-- User: take screenshots 04, 05, 06, 08, 09, 42 (click paths in `docs/SCREENSHOTS.md`) and put
-  your name in `docs/report.md`.
+- User: put your name in `docs/report.md` and the prompt's fill-in block; optionally take 04/42
+  (and 05, 06, 08, 09); re-run `scripts/package-presentation.sh`; attach the zip + paste
+  `docs/presentation-prompt.md` into Claude chat.
 - Optional, needs the user's OK: delete the unused `gitops` branch and its ruleset on GitHub.
 
 ## Phase 1 summary (2026-12-15)

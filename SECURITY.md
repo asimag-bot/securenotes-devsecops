@@ -5,7 +5,7 @@ pipeline. It is not a hosted service, but reports are welcome and taken seriousl
 
 ## Supported versions
 
-Only the latest commit on `main` (and the image digest deployed from it) is supported.
+Only the latest commit on `main` (and the image digest published from it) is supported.
 
 ## Reporting a vulnerability
 
@@ -40,5 +40,7 @@ third-party tools that should be reported to their maintainers.
 - A security pipeline (SAST incl. secrets and IaC, SCA incl. the container image) whose gate
   must pass before merge.
 - Images are signed keylessly with Sigstore cosign and carry SBOM and provenance attestations;
-  the cluster only admits signed images (Kyverno).
+  anyone can verify the signature and both attestations before running the image (`cosign verify`,
+  `cosign verify-attestation --type cyclonedx`, `gh attestation verify`; commands in the
+  [report](docs/report.md#11-how-to-reproduce), section 11).
 - Accepted risks are listed, dated and reasoned in [`docs/accepted-risks.md`](docs/accepted-risks.md).

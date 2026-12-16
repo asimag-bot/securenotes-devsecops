@@ -1,18 +1,19 @@
 All checks passed!
-......................................................                                                 [100%]
-=============================================== tests coverage ===============================================
-______________________________ coverage: platform linux, python 3.15.2-final-0 _______________________________
+.........................................................                                                        [100%]
+==================================================== tests coverage ====================================================
+___________________________________ coverage: platform linux, python 3.15.2-final-0 ____________________________________
 
 Name                   Stmts   Miss Branch BrPart  Cover   Missing
 ------------------------------------------------------------------
-app/__init__.py           43      0      6      1    98%   24->27
+app/__init__.py           43      0      6      1    98%   32->35
 app/auth.py               99      0     22      1    99%   134->141
-app/config.py             47      0     18      0   100%
+app/config.py             56      0     20      0   100%
 app/db.py                 55      3     16      3    92%   33, 53, 78
 app/errors.py             31      0      0      0   100%
 app/extensions.py          6      0      0      0   100%
 app/forms.py              24      0      2      0   100%
 app/health.py             21      0      0      0   100%
+app/healthcheck.py        15      1      2      1    88%   27
 app/initdb.py             22      1      2      1    92%   35
 app/logging_setup.py      32      1      8      1    95%   50
 app/metrics.py            22      0      4      0   100%
@@ -20,7 +21,7 @@ app/models.py             28      0      0      0   100%
 app/notes.py              81      0     14      0   100%
 app/security.py           35      0      6      0   100%
 ------------------------------------------------------------------
-TOTAL                    546      5     98      7    98%
+TOTAL                    570      6    102      8    98%
 Coverage XML written to file coverage.xml
-Required test coverage of 80% reached. Total coverage: 98.14%
-54 passed in 1.89s
+Required test coverage of 80% reached. Total coverage: 97.92%
+57 passed in 1.50s

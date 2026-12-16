@@ -109,7 +109,8 @@ def load_config(env: dict[str, str] | None = None) -> dict[str, Any]:
         "SECRET_KEY": secret_key,
         "SQLALCHEMY_URL": database_url(env),
         # Create tables automatically only outside production; production uses `python -m
-        # app.initdb` (an init container) so schema changes are an explicit step.
+        # app.initdb` (the one-shot `db-init` service in docker compose) so schema changes are
+        # an explicit step.
         "AUTO_CREATE_SCHEMA": not production,
         # --- session cookie ---
         # The "__Host-" prefix makes browsers reject the cookie unless it is Secure, has
@@ -129,11 +130,12 @@ def load_config(env: dict[str, str] | None = None) -> dict[str, Any]:
         "MAX_CONTENT_LENGTH": 64 * 1024,
         "MAX_FORM_MEMORY_SIZE": 64 * 1024,
         # --- reverse proxy ---
-        # Number of trusted proxies in front of the app (Traefik = 1). 0 = trust no
-        # X-Forwarded-* headers, so a client cannot spoof its IP to dodge rate limits.
+        # Number of trusted proxies in front of the app (none in docker compose; the planned
+        # Kubernetes ingress, Traefik, would be 1). 0 = trust no X-Forwarded-* headers, so a
+        # client cannot spoof its IP to dodge rate limits.
         "TRUSTED_PROXY_COUNT": _int(env, "TRUSTED_PROXY_COUNT", 0),
         # --- password hashing: Argon2id, OWASP Password Storage Cheat Sheet minimum
-        # (m=19 MiB, t=2, p=1); keeps memory per login small on a single small node.
+        # (m=19 MiB, t=2, p=1); keeps memory per login small in the memory-limited app container.
         "ARGON2_TIME_COST": 2,
         "ARGON2_MEMORY_COST": 19 * 1024,
         "ARGON2_PARALLELISM": 1,

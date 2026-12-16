@@ -1,0 +1,28 @@
+---
+config:
+  theme: base
+  themeVariables:
+    fontFamily: Arial, Helvetica, sans-serif
+    fontSize: 18px
+    primaryColor: "#eef4ff"
+    primaryBorderColor: "#1f6feb"
+    primaryTextColor: "#0d1117"
+    lineColor: "#57606a"
+  flowchart:
+    wrappingWidth: 320
+---
+%% Architecture diagram of the final report (section 3), rendered to
+%% docs/screenshots/00-architecture.png by scripts/evidence/render-diagram.sh
+flowchart LR
+  dev[Developer] -->|git commit:<br/>pre-commit hooks| pr[Pull request]
+  pr --> jobs["DevSecOps Pipeline<br/>Secrets · SAST · SCA<br/>IaC & workflows · Tests<br/>Build & image scan"]
+  pr --> codeql[CodeQL<br/>Python + Actions]
+  jobs --> gate{Security gate}
+  gate --> rules{"Ruleset on main:<br/>gate + CodeQL must pass"}
+  codeql --> rules
+  rules -->|squash merge| main[main branch]
+  main -->|pipeline runs again| pub["Publish the exact scanned image<br/>to GHCR + cosign signature<br/>+ SBOM + provenance"]
+  classDef decide fill:#fff8c5,stroke:#9a6700,stroke-width:2px
+  classDef ship fill:#dafbe1,stroke:#1a7f37,stroke-width:2px
+  class gate,rules decide
+  class pub ship

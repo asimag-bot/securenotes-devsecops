@@ -1,6 +1,6 @@
 """Structured JSON logging and security-event helper.
 
-One JSON object per line on stdout (Kubernetes collects stdout). json.dumps escapes newlines
+One JSON object per line on stdout (Docker collects stdout). json.dumps escapes newlines
 and quotes, so user input cannot forge extra log lines (log injection, OWASP A09).
 Never pass passwords, tokens, cookies or note contents to these functions.
 """

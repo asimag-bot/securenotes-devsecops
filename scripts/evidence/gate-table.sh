@@ -10,5 +10,5 @@ gh run view "$run" --log | awk -F'\t' '$1 == "Security gate"' |
   jq -r --arg run "$run" '
     {"secrets":"Secrets scan (Gitleaks)","sast":"SAST (Semgrep)","sca":"SCA (pip-audit, Trivy fs)","iac":"IaC & workflow scan","tests":"Unit tests (Ruff, pytest)","build":"Build & image scan (Trivy, Syft)"} as $n
     | "Security gate — pipeline run \($run)", "",
-      (to_entries[] | "  \(if .value.result == "success" then "✅" else "❌" end)  \($n[.key] // .key | . + (" " * (34 - length)))  \(.value.outputs.findings // "-")"),
-      "", "Gate: \(if all(.[]; .result == "success") then "✅ PASS — all security jobs succeeded" else "❌ BLOCKED" end)"'
+      (to_entries[] | "  \(if .value.result == "success" then "✔" else "✘" end)  \($n[.key] // .key | . + (" " * (34 - length)))  \(.value.outputs.findings // "-")"),
+      "", "Gate: \(if all(.[]; .result == "success") then "✔ PASS — all security jobs succeeded" else "✘ BLOCKED" end)"'

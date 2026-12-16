@@ -47,7 +47,7 @@ compiled with pip-tools 7.7.0 on Python 3.15. Only the top-level packages are li
 | Image | Tag | Digest (index) | Used for |
 |---|---|---|---|
 | python | 3.15.3-slim-trixie | `sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d` | app base (builder + runtime) |
-| postgres | 19.0-alpine3.25 | `sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89` | database (compose, later k8s) |
+| postgres | 19.0-alpine3.25 | `sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89` | database (docker compose) |
 | docker/dockerfile | 1.29.0 | `sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183` | BuildKit syntax frontend |
 | ghcr.io/aquasecurity/trivy | 0.77.0 (released 2026-12-01, immutable release) | `sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36` | image/fs/config scanning; signature verified: `reusable-release.yaml@refs/tags/v0.77.0` |
 | hadolint/hadolint | v2.16.1 | `sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d` | Dockerfile lint |
@@ -92,6 +92,13 @@ compiled with pip-tools 7.7.0 on Python 3.15. Only the top-level packages are li
 | ghcr.io/zizmorcore/zizmor | 1.33.1 | `sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516` |
 | rhysd/actionlint | 1.7.12 | `sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667` |
 | moby/buildkit | v0.35.2 | `sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c` |
+
+Evidence-only images (local screenshots and the diagram; not used by the pipeline):
+
+| Image | Version | Digest |
+|---|---|---|
+| mcr.microsoft.com/playwright/python | v1.66.0-noble (headless Chromium for `web-capture.sh`) | `sha256:3bf4f79ee1a783259b966e0b6f5ec2275c50090afdcb08b12bb4cc03d53396d0` |
+| ghcr.io/mermaid-js/mermaid-cli/mermaid-cli | 12.0.0 (`mmdc --version`; published only as `:latest`, checked 2026-12-16) | `sha256:18938e53497376d524e04b1fc0bf7b6d61a491ce9ff7032bb2855d57155acb10` |
 
 **How pins are updated.** Dependabot updates the Actions SHAs, the Dockerfile/compose images,
 Python hashes and pre-commit hooks. It cannot see `scripts/lib/images.env`, so those scanner

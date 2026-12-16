@@ -1,8 +1,8 @@
 """SecureNotes application factory.
 
 The web modules are imported inside create_app(), so importing a small helper such as
-`python -m app.initdb` (the database init container) does not load the whole web application,
-its rate limiter or its Prometheus metrics.
+`python -m app.initdb` (the one-shot `db-init` service in docker compose) does not load the
+whole web application, its rate limiter or its Prometheus metrics.
 """
 
 from __future__ import annotations

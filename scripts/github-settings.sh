@@ -94,5 +94,5 @@ check "CodeQL default setup (we use a workflow)" "$(api "repos/${REPO}/code-scan
 check "Merge: squash only, delete branch on merge" "$(jq -r '"\(.allow_squash_merge)/\(.allow_merge_commit)/\(.allow_rebase_merge)/\(.delete_branch_on_merge)"' <<<"${repo_json}")" "true/false/false/true"
 echo "  (info) secret scanning non-provider patterns: $(sa secret_scanning_non_provider_patterns), validity checks: $(sa secret_scanning_validity_checks)"
 echo "  (info) repository secrets stored: $(api "repos/${REPO}/actions/secrets" --jq .total_count) (target: 0)"
-echo "  (info) branch ruleset for main: added in Phase 4, once the pipeline's check names exist"
+echo "  (info) branch protection for main: a ruleset, managed by scripts/github-rulesets.sh"
 exit "${fail}"

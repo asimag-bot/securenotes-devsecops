@@ -47,7 +47,8 @@ ENV PATH="/opt/venv/bin:${PATH}" \
     PROMETHEUS_MULTIPROC_DIR=/run/metrics
 
 # - remove pip from the runtime image (no package installs at runtime)
-# - dedicated system user/group with fixed numeric IDs (Kubernetes runAsNonRoot can verify them)
+# - dedicated system user/group with fixed numeric IDs (compose's /run/metrics tmpfs uses
+#   uid/gid 10001; Kubernetes runAsNonRoot can verify them in the planned deployment)
 # - the metrics directory is the only app-owned writable path (plus /tmp, mounted at runtime)
 # - strip setuid/setgid bits: no binary in the image can raise privileges
 # (--no-log-init: a high UID would otherwise create a huge sparse /var/log/lastlog)

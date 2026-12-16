@@ -1,8 +1,10 @@
 """Gunicorn configuration (production WSGI server).
 
-Metrics: every worker writes its Prometheus numbers into PROMETHEUS_MULTIPROC_DIR (an emptyDir
-in Kubernetes). The gunicorn *master* serves the merged metrics on METRICS_PORT, a separate
-internal port that the ingress never routes; only Prometheus (via NetworkPolicy) can reach it.
+Metrics: every worker writes its Prometheus numbers into PROMETHEUS_MULTIPROC_DIR (/run/metrics,
+an in-memory tmpfs in docker compose). The gunicorn *master* serves the merged metrics on
+METRICS_PORT, a separate internal port (the app port has no /metrics) that docker compose binds
+to 127.0.0.1 only. In the planned Kubernetes deployment (future work) the ingress would route
+only the app port and a NetworkPolicy would let only Prometheus reach the metrics port.
 """
 
 import logging
@@ -16,8 +18,8 @@ MULTIPROC_DIR = os.environ.get("PROMETHEUS_MULTIPROC_DIR", "")
 wsgi_app = "app:create_app()"
 bind = [f"0.0.0.0:{APP_PORT}"]
 # One worker process with threads: the rate limiter keeps its counters in process memory, so a
-# single worker makes the login limit exact per pod (with 2 workers an attacker gets 2x the
-# attempts). Scale out with more pods, not more workers. See docs/accepted-risks.md.
+# single worker makes the login limit exact per container (with 2 workers an attacker gets 2x
+# the attempts). Scale out with more containers, not more workers. See docs/accepted-risks.md.
 workers = int(os.environ.get("GUNICORN_WORKERS", "1"))
 worker_class = "gthread"
 threads = int(os.environ.get("GUNICORN_THREADS", "8"))
@@ -27,7 +29,7 @@ keepalive = 5
 # Recycle workers now and then (bounds memory growth); jitter avoids all restarting at once.
 max_requests = 2000
 max_requests_jitter = 200
-# Heartbeat files in /tmp (an in-memory emptyDir; the root filesystem is read-only).
+# Heartbeat files in /tmp (an in-memory tmpfs in docker compose; the root filesystem is read-only).
 worker_tmp_dir = "/tmp"  # noqa: S108
 
 # HTTP request hardening (gunicorn's defaults, written out so they are visible and reviewed).
@@ -61,7 +63,7 @@ logconfig_dict = {
 
 
 def on_starting(server):
-    """Master start: wipe metric files left by a previous run (container restart, same pod)."""
+    """Master start: wipe metric files left by a previous run (if the directory was kept)."""
     if MULTIPROC_DIR:
         for f in Path(MULTIPROC_DIR).glob("*.db"):
             f.unlink()

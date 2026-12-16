@@ -1,0 +1,25 @@
+PR #3: DEMO (SCA): vulnerable Jinja2 3.1.4 — must be blocked
+Merge state reported by GitHub: BLOCKED
+
+-- Required checks (ruleset on main) --
+  Security gate      ✘ fail
+  CodeQL (actions)   ✔ pass
+  CodeQL (python)    ✔ pass
+
+-- Lines added by the PR --
+  requirements.in   + # DEMO (SCA scenario, never merge): pin an old Jinja2 release with known CVEs
+  requirements.in   + jinja2==3.1.4
+  requirements.txt  + jinja2==3.1.4 \
+
+-- Code-scanning alerts that are NEW in this PR (not on main) --
+  Trivy       CVE-2024-56201           high     opt/venv/lib/python3.15/site-packages/jinja2-3.1.4.dist-info/METADATA:1
+  Trivy       CVE-2024-56201           high     requirements.txt:194
+  Trivy       CVE-2024-56326           high     opt/venv/lib/python3.15/site-packages/jinja2-3.1.4.dist-info/METADATA:1
+  Trivy       CVE-2024-56326           high     requirements.txt:194
+  Trivy       CVE-2025-27516           medium   opt/venv/lib/python3.15/site-packages/jinja2-3.1.4.dist-info/METADATA:1
+  Trivy       CVE-2025-27516           medium   requirements.txt:194
+
+-- pip-audit on the PR's requirements.txt (what the SCA job runs) --
+  jinja2 3.1.4  PYSEC-2026-1471  CVE-2025-27516  -> fixed in 3.1.6
+  jinja2 3.1.4  PYSEC-2026-1472  CVE-2024-56201  -> fixed in 3.1.5
+  jinja2 3.1.4  PYSEC-2026-1475  CVE-2024-56326  -> fixed in 3.1.5

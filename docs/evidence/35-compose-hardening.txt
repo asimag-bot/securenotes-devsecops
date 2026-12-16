@@ -1,8 +1,8 @@
 == Services
 SERVICE   STATE     STATUS
-app       running   Up 5 minutes (healthy)
-db        running   Up 6 minutes (healthy)
-db-init   exited    Exited (0) 5 minutes ago
+app       running   Up 6 seconds (healthy)
+db        running   Up 13 seconds (healthy)
+db-init   exited    Exited (0) 6 seconds ago
 
 == Container settings (docker inspect)
 app: user=10001:10001 read-only-rootfs=true cap-drop=[ALL] no-new-privileges:true mem-limit=402653184
@@ -16,6 +16,11 @@ NOT writable: /
 NOT writable: /app
 writable:     /tmp
 writable:     /run/metrics
+
+== No pip and no setuid/setgid programs (checked as the app user)
+pip module:   not installed
+pip command:  not found
+setuid/setgid files: 0
 
 == Secrets are files, not environment variables
 total 8
