@@ -1,4 +1,4 @@
-# docker-compose.yml — SecureNotes + PostgreSQL for local runs and for the DAST job in CI.
+# docker-compose.yml — SecureNotes + PostgreSQL for local runs.
 # Hardened like production: read-only root filesystems, all Linux capabilities dropped,
 # no privilege escalation, non-root users, secrets mounted as files, the database on an
 # internal network without internet access, and ports bound to localhost only.

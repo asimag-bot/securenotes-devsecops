@@ -1,0 +1,714 @@
+# DevSecOps Pipeline — every change is scanned; only a change that passes the security gate on
+# `main` is published (signed + attested) and handed to Argo CD through the `gitops` branch.
+#
+# Supply-chain rules used throughout:
+# - every action is pinned to a full commit SHA (the repo setting enforces it);
+# - every scanner runs as its official image pinned by digest (scripts/lib/images.env);
+# - top-level token is read-only, extra permissions are granted per job;
+# - no stored secrets: GHCR uses GITHUB_TOKEN, signing is keyless (GitHub OIDC).
+name: DevSecOps Pipeline
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One group per pull request (a newer push cancels the older run). Every run on main gets its
+  # own group, so it is never cancelled; deployments are serialised by the gitops job's group.
+  group: devsecops-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # Image name must be lowercase for GHCR.
+  IMAGE_REPO: ghcr.io/asimag-bot/securenotes-devsecops
+
+jobs:
+  # ---------------------------------------------------------------------------------------------
+  secrets:
+    name: Secrets scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write # upload SARIF results to code scanning
+    outputs:
+      findings: ${{ steps.scan.outputs.findings }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history: a secret deleted later is still leaked
+          persist-credentials: false
+      - name: Load pinned tool images
+        run: sed -nE 's/^([A-Z_]+)="([^"]*)"$/\1=\2/p' scripts/lib/images.env >> "$GITHUB_ENV"
+      - name: Gitleaks (full git history)
+        id: scan
+        run: |
+          mkdir -p reports
+          set +e
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/repo" -w /repo \
+            "$GITLEAKS_IMAGE" git . --config .gitleaks.toml --redact --no-banner --exit-code 2 \
+            --report-format sarif --report-path reports/gitleaks.sarif
+          rc=$?
+          set -e
+          if [ "$rc" -gt 2 ] || [ ! -s reports/gitleaks.sarif ]; then echo "::error::Gitleaks did not run ($rc)"; exit 1; fi
+          echo "findings=$(jq '[.runs[].results[]] | length' reports/gitleaks.sarif)" >> "$GITHUB_OUTPUT"
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gitleaks-report
+          path: reports/
+          if-no-files-found: ignore
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('reports/gitleaks.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: reports/gitleaks.sarif
+          category: gitleaks
+      - name: Gate — no leaked secrets
+        env:
+          FINDINGS: ${{ steps.scan.outputs.findings }}
+        run: |
+          {
+            echo "### 🔑 Secrets scan (Gitleaks, full history)"
+            echo "Leaks found: **${FINDINGS}** — gate: any leak fails"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$FINDINGS" = 0 ] || { echo "::error::Gitleaks found $FINDINGS secret(s)"; exit 1; }
+
+  # ---------------------------------------------------------------------------------------------
+  sast:
+    name: SAST
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # upload SARIF results to code scanning
+    outputs:
+      findings: ${{ steps.scan.outputs.findings }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Load pinned tool images
+        run: sed -nE 's/^([A-Z_]+)="([^"]*)"$/\1=\2/p' scripts/lib/images.env >> "$GITHUB_ENV"
+      - name: Semgrep (Python, Flask, OWASP Top 10, secrets)
+        id: scan
+        run: |
+          mkdir -p reports
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e SEMGREP_ENABLE_VERSION_CHECK=0 \
+            -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" semgrep scan --metrics=off --quiet \
+            --config p/python --config p/flask --config p/owasp-top-ten --config p/secrets \
+            --json --output reports/semgrep.json --sarif-output=reports/semgrep.sarif .
+          errors=$(jq '[.results[] | select(.extra.severity == "ERROR")] | length' reports/semgrep.json)
+          total=$(jq '.results | length' reports/semgrep.json)
+          echo "findings=${errors} ERROR / ${total} total" >> "$GITHUB_OUTPUT"
+          echo "errors=${errors}" >> "$GITHUB_OUTPUT"
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: semgrep-report
+          path: reports/
+          if-no-files-found: ignore
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('reports/semgrep.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: reports/semgrep.sarif
+          category: semgrep
+      - name: Gate — no ERROR-severity findings
+        env:
+          ERRORS: ${{ steps.scan.outputs.errors }}
+          FINDINGS: ${{ steps.scan.outputs.findings }}
+        run: |
+          {
+            echo "### 🔍 SAST (Semgrep)"
+            echo "Findings: **${FINDINGS}** — gate: any ERROR finding fails"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$ERRORS" = 0 ] || { echo "::error::Semgrep found $ERRORS ERROR-severity issue(s)"; exit 1; }
+
+  # ---------------------------------------------------------------------------------------------
+  sca:
+    name: SCA
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # upload SARIF results to code scanning
+    outputs:
+      findings: ${{ steps.gate.outputs.findings }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Load pinned tool images
+        run: sed -nE 's/^([A-Z_]+)="([^"]*)"$/\1=\2/p' scripts/lib/images.env >> "$GITHUB_ENV"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: Install pip-audit (hash-pinned)
+        run: python -m pip install --require-hashes --no-deps -r requirements-dev.txt
+      - name: pip-audit (runtime + dev requirements)
+        id: pipaudit
+        run: |
+          mkdir -p reports
+          for f in requirements.txt requirements-dev.txt; do
+            pip-audit -r "$f" --require-hashes --disable-pip --progress-spinner off \
+              -f json -o "reports/pip-audit-${f%.txt}.json" || true
+          done
+          fixable=$(jq -s '[.[].dependencies[].vulns[]? | select(.fix_versions | length > 0)] | length' reports/pip-audit-*.json)
+          echo "fixable=${fixable}" >> "$GITHUB_OUTPUT"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Verify the Trivy image signature (post-March-2026 incident)
+        run: |
+          cosign verify --certificate-identity "$TRIVY_SIGNER" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$TRIVY_IMAGE" > /dev/null
+          echo "Trivy image signed by $TRIVY_SIGNER"
+      - name: Restore Trivy vulnerability DB cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ github.run_id }}
+          restore-keys: trivy-db-
+      - name: Trivy filesystem scan (Python lock files)
+        id: trivy
+        run: |
+          mkdir -p ~/.cache/trivy
+          trivy() { docker run --rm --user "$(id -u):$(id -g)" -e TRIVY_CACHE_DIR=/cache \
+            -v "$HOME/.cache/trivy:/cache" -v "$PWD:/src" -w /src "$TRIVY_IMAGE" "$@"; }
+          trivy fs --quiet --scanners vuln --format sarif --output reports/trivy-fs.sarif .
+          trivy fs --quiet --skip-db-update --scanners vuln --format json --output reports/trivy-fs.json .
+          set +e
+          trivy fs --quiet --skip-db-update --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --exit-code 1 --format table .
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+          set -e
+          echo "fixable=$(jq '[.Results[]?.Vulnerabilities[]? | select((.Severity == "HIGH" or .Severity == "CRITICAL") and (.FixedVersion // "") != "")] | length' reports/trivy-fs.json)" >> "$GITHUB_OUTPUT"
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sca-reports
+          path: reports/
+          if-no-files-found: ignore
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('reports/trivy-fs.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: reports/trivy-fs.sarif
+          category: trivy-fs
+      - name: Gate — no fixable HIGH/CRITICAL vulnerabilities
+        id: gate
+        env:
+          PIP_FIXABLE: ${{ steps.pipaudit.outputs.fixable }}
+          TRIVY_FIXABLE: ${{ steps.trivy.outputs.fixable }}
+          TRIVY_RC: ${{ steps.trivy.outputs.rc }}
+        run: |
+          echo "findings=pip-audit ${PIP_FIXABLE} fixable / Trivy ${TRIVY_FIXABLE} fixable HIGH+CRIT" >> "$GITHUB_OUTPUT"
+          {
+            echo "### 📦 SCA (pip-audit + Trivy filesystem)"
+            echo "| Tool | Fixable findings | Gate |"
+            echo "|---|---|---|"
+            echo "| pip-audit (PyPI advisories) | ${PIP_FIXABLE} | any vulnerability with a fix fails |"
+            echo "| Trivy fs | ${TRIVY_FIXABLE} | fixable HIGH/CRITICAL fails |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$PIP_FIXABLE" = 0 ] && [ "$TRIVY_RC" = 0 ] || { echo "::error::Fixable vulnerable dependencies found"; exit 1; }
+
+  # ---------------------------------------------------------------------------------------------
+  iac:
+    name: IaC & workflow scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # upload SARIF results to code scanning
+    outputs:
+      findings: ${{ steps.gate.outputs.findings }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Load pinned tool images
+        run: sed -nE 's/^([A-Z_]+)="([^"]*)"$/\1=\2/p' scripts/lib/images.env >> "$GITHUB_ENV"
+      - name: Every image pinned by digest
+        id: pins
+        run: |
+          set +e; scripts/check-pins.sh; echo "rc=$?" >> "$GITHUB_OUTPUT"
+      - name: Render the production manifests (kustomize)
+        run: |
+          mkdir -p reports rendered
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/deploy:/deploy:ro" "$KUSTOMIZE_IMAGE" \
+            build /deploy/k8s/overlays/prod > rendered/prod.yaml
+          grep -c '^kind:' rendered/prod.yaml | xargs echo "resources rendered:"
+      - name: Hadolint (Dockerfile)
+        id: hadolint
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -w /src "$HADOLINT_IMAGE" hadolint --no-fail --format sarif Dockerfile > reports/hadolint.sarif
+          set +e
+          docker run --rm -v "$PWD:/src:ro" -w /src "$HADOLINT_IMAGE" hadolint --failure-threshold style Dockerfile
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+      - name: Checkov (Dockerfile + GitHub Actions)
+        id: checkov_repo
+        run: |
+          # Checkov's bundled workflow schema (3.4.15) does not know the `attestations` permission
+          # and SILENTLY skips a file that uses it. So Checkov scans a copy in which only that line
+          # is replaced by a comment (no Checkov check reads it; line numbers stay identical, so
+          # SARIF paths and lines match the real files), and a guard fails if nothing was parsed.
+          stage=rendered/checkov-src
+          mkdir -p "$stage/.github/workflows"
+          cp Dockerfile "$stage/"
+          for f in .github/workflows/*.yml; do
+            sed -E 's/^( +)attestations: write(.*)$/\1# attestations: write (hidden from Checkov schema)/' "$f" > "$stage/$f"
+          done
+          set +e
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" "$CHECKOV_IMAGE" \
+            -d "/src/$stage" --framework dockerfile github_actions \
+            --compact --quiet --skip-download -o cli -o sarif -o json \
+            --output-file-path console,/src/reports/checkov-repo.sarif,/src/reports/checkov-repo.json
+          rc=$?
+          set -e
+          ran=$(jq '[if type == "array" then .[] else . end | select(.check_type == "github_actions") | .summary.passed + .summary.failed] | add // 0' reports/checkov-repo.json)
+          echo "GitHub Actions checks evaluated by Checkov: $ran"
+          if [ "$ran" -lt 1 ]; then echo "::error::Checkov evaluated no workflow checks — schema problem"; rc=1; fi
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+      - name: Checkov (rendered Kubernetes manifests)
+        id: checkov_k8s
+        run: |
+          set +e
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" "$CHECKOV_IMAGE" \
+            -f /src/rendered/prod.yaml --framework kubernetes \
+            --compact --quiet --skip-download -o cli -o sarif \
+            --output-file-path console,/src/reports/checkov-k8s.sarif
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+      - name: kubeconform (schemas, incl. CRDs)
+        id: kubeconform
+        run: |
+          set +e
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src:ro" "$KUBECONFORM_IMAGE" \
+            -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            -ignore-missing-schemas \
+            /src/rendered/prod.yaml /src/deploy/policies/disallow-privileged-workloads.yaml \
+            /src/deploy/policies/require-hardened-containers.yaml /src/deploy/policies/require-image-digest.yaml \
+            /src/deploy/policies/require-resource-limits.yaml /src/deploy/policies/verify-image-signature.yaml
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+      - name: Kyverno CLI — policy unit tests (good and bad samples)
+        id: kyverno_test
+        run: |
+          set +e
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/deploy/policies:/p:ro" \
+            "$KYVERNO_CLI_IMAGE" test /p/tests --remove-color --detailed-results
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+      - name: Kyverno CLI — production manifests comply with the policies
+        id: kyverno_apply
+        run: |
+          set +e
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src:ro" "$KYVERNO_CLI_IMAGE" \
+            apply /src/deploy/policies/disallow-privileged-workloads.yaml \
+            /src/deploy/policies/require-hardened-containers.yaml /src/deploy/policies/require-image-digest.yaml \
+            /src/deploy/policies/require-resource-limits.yaml --resource /src/rendered/prod.yaml --table --remove-color
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+      - name: zizmor (GitHub Actions security)
+        id: zizmor
+        env:
+          GH_TOKEN: ${{ github.token }} # read-only; enables online audits (impostor commits, known-vulnerable actions)
+        run: |
+          docker run --rm -e GH_TOKEN -v "$PWD:/src:ro" -w /src "$ZIZMOR_IMAGE" --format sarif .github/workflows > reports/zizmor.sarif || true
+          set +e
+          docker run --rm -e GH_TOKEN -v "$PWD:/src:ro" -w /src "$ZIZMOR_IMAGE" --format plain .github/workflows
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+      - name: actionlint (workflow syntax + embedded shell)
+        id: actionlint
+        run: |
+          set +e
+          docker run --rm -v "$PWD:/repo:ro" -w /repo "$ACTIONLINT_IMAGE" -color | tee reports/actionlint.txt
+          echo "rc=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iac-reports
+          path: |
+            reports/
+            rendered/
+          if-no-files-found: ignore
+      - name: Upload SARIF — Hadolint
+        if: always() && hashFiles('reports/hadolint.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: reports/hadolint.sarif
+          category: hadolint
+      - name: Upload SARIF — Checkov (Dockerfile + Actions)
+        if: always() && hashFiles('reports/checkov-repo.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: reports/checkov-repo.sarif
+          category: checkov-repo
+      - name: Upload SARIF — Checkov (Kubernetes)
+        if: always() && hashFiles('reports/checkov-k8s.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: reports/checkov-k8s.sarif
+          category: checkov-k8s
+      - name: Upload SARIF — zizmor
+        if: always() && hashFiles('reports/zizmor.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: reports/zizmor.sarif
+          category: zizmor
+      - name: Gate — every IaC and workflow check passes
+        id: gate
+        env:
+          PINS: ${{ steps.pins.outputs.rc }}
+          HADOLINT: ${{ steps.hadolint.outputs.rc }}
+          CHECKOV_REPO: ${{ steps.checkov_repo.outputs.rc }}
+          CHECKOV_K8S: ${{ steps.checkov_k8s.outputs.rc }}
+          KUBECONFORM: ${{ steps.kubeconform.outputs.rc }}
+          KYVERNO_TEST: ${{ steps.kyverno_test.outputs.rc }}
+          KYVERNO_APPLY: ${{ steps.kyverno_apply.outputs.rc }}
+          ZIZMOR: ${{ steps.zizmor.outputs.rc }}
+          ACTIONLINT: ${{ steps.actionlint.outputs.rc }}
+        run: |
+          failed=0; rows=""
+          for check in PINS HADOLINT CHECKOV_REPO CHECKOV_K8S KUBECONFORM KYVERNO_TEST KYVERNO_APPLY ZIZMOR ACTIONLINT; do
+            rc="${!check}"
+            if [ "$rc" = 0 ]; then res="✅ pass"; else res="❌ fail (exit ${rc:-?})"; failed=$((failed + 1)); fi
+            rows+="| ${check} | ${res} |"$'\n'
+          done
+          echo "findings=${failed} of 9 checks failed" >> "$GITHUB_OUTPUT"
+          {
+            echo "### 🏗️ IaC & workflow scan"
+            echo "| Check | Result |"
+            echo "|---|---|"
+            printf '%s' "$rows"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$failed" = 0 ] || { echo "::error::$failed IaC/workflow check(s) failed"; exit 1; }
+
+  # ---------------------------------------------------------------------------------------------
+  tests:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      findings: ${{ steps.pytest.outputs.summary }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: Install dependencies (hash-pinned)
+        run: python -m pip install --require-hashes -r requirements.txt -r requirements-dev.txt
+      - name: Ruff (lint, incl. bandit-style S rules)
+        run: ruff check --output-format=github .
+      - name: Ruff (format)
+        run: ruff format --check .
+      - name: pytest (coverage gate 80 %)
+        id: pytest
+        run: |
+          mkdir -p reports
+          set +e
+          python -m pytest --junitxml=reports/junit.xml --cov-report=xml:reports/coverage.xml
+          rc=$?
+          set -e
+          cov=$(python -c "import xml.etree.ElementTree as E; print(round(float(E.parse('reports/coverage.xml').getroot().get('line-rate')) * 100, 1))")
+          tests=$(python -c "import xml.etree.ElementTree as E; r=E.parse('reports/junit.xml').getroot(); s=r if r.tag=='testsuite' else r[0]; print(s.get('tests'), 'tests,', int(s.get('failures'))+int(s.get('errors')), 'failed')")
+          echo "summary=${tests}, coverage ${cov} %" >> "$GITHUB_OUTPUT"
+          {
+            echo "### 🧪 Unit tests"
+            echo "${tests} — line coverage **${cov} %** (gate: ≥ 80 %)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+      - name: Upload test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: reports/
+          if-no-files-found: ignore
+
+  # ---------------------------------------------------------------------------------------------
+  build:
+    name: Build & image scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write # upload SARIF results to code scanning
+    outputs:
+      findings: ${{ steps.gate.outputs.findings }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Load pinned tool images
+        run: sed -nE 's/^([A-Z_]+)="([^"]*)"$/\1=\2/p' scripts/lib/images.env >> "$GITHUB_ENV"
+      - name: Set up Buildx (BuildKit pinned by digest)
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=${{ env.BUILDKIT_IMAGE }}
+      - name: Build the image (not pushed — only the gate decides that)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          tags: securenotes:ci
+          build-args: |
+            VERSION=${{ github.sha }}
+            REVISION=${{ github.sha }}
+          outputs: type=docker,dest=${{ runner.temp }}/image.tar
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: false # provenance is attested separately after the gate
+          sbom: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Verify the Trivy image signature
+        run: |
+          cosign verify --certificate-identity "$TRIVY_SIGNER" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$TRIVY_IMAGE" > /dev/null
+      - name: Restore Trivy vulnerability DB cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ github.run_id }}
+          restore-keys: trivy-db-
+      - name: Trivy image scan (OS + Python packages)
+        id: trivy
+        env:
+          IMAGE_TAR: ${{ runner.temp }}/image.tar
+        run: |
+          mkdir -p reports ~/.cache/trivy
+          trivy() { docker run --rm --user "$(id -u):$(id -g)" -e TRIVY_CACHE_DIR=/cache \
+            -v "$HOME/.cache/trivy:/cache" -v "$IMAGE_TAR:/image.tar:ro" -v "$PWD/reports:/reports" \
+            "$TRIVY_IMAGE" "$@"; }
+          trivy image --quiet --input /image.tar --scanners vuln --format sarif --output /reports/trivy-image.sarif
+          trivy image --quiet --skip-db-update --input /image.tar --scanners vuln --format json --output /reports/trivy-image.json
+          set +e
+          trivy image --quiet --skip-db-update --input /image.tar --scanners vuln --severity HIGH,CRITICAL \
+            --ignore-unfixed --exit-code 1 --format table --table-mode detailed
+          echo "rc=$?" >> "$GITHUB_OUTPUT"
+          set -e
+          jq -r '[.Results[]?.Vulnerabilities[]?] | "total=\(length)\nfixable=\([.[] | select((.Severity == "HIGH" or .Severity == "CRITICAL") and (.FixedVersion // "") != "")] | length)\nunfixed_high=\([.[] | select(.Severity == "HIGH" or .Severity == "CRITICAL")] | length)"' \
+            reports/trivy-image.json >> "$GITHUB_OUTPUT"
+      - name: SBOM (Syft — SPDX and CycloneDX)
+        env:
+          IMAGE_TAR: ${{ runner.temp }}/image.tar
+        run: |
+          # The Syft image has no /tmp writable by a non-root user: give it a private tmpfs.
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --tmpfs /tmp:mode=1777 \
+            -v "$IMAGE_TAR:/image.tar:ro" -v "$PWD/reports:/reports" "$SYFT_IMAGE" \
+            scan docker-archive:/image.tar \
+            -o spdx-json=/reports/sbom.spdx.json -o cyclonedx-json=/reports/sbom.cdx.json
+          echo "SBOM packages: $(jq '.packages | length' reports/sbom.spdx.json)"
+      - name: Upload image (so the publish job pushes the exact scanned bytes)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image
+          path: ${{ runner.temp }}/image.tar
+          retention-days: 1
+      - name: Upload SBOMs and scan reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-reports-and-sbom
+          path: reports/
+          if-no-files-found: ignore
+      - name: Upload SARIF to code scanning
+        if: always() && hashFiles('reports/trivy-image.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: reports/trivy-image.sarif
+          category: trivy-image
+      - name: Gate — no fixable HIGH/CRITICAL in the image
+        id: gate
+        env:
+          RC: ${{ steps.trivy.outputs.rc }}
+          TOTAL: ${{ steps.trivy.outputs.total }}
+          FIXABLE: ${{ steps.trivy.outputs.fixable }}
+          UNFIXED: ${{ steps.trivy.outputs.unfixed_high }}
+        run: |
+          echo "findings=${FIXABLE} fixable HIGH+CRIT (${TOTAL} total, see AR-07)" >> "$GITHUB_OUTPUT"
+          {
+            echo "### 🐳 Build & image scan (Trivy + Syft)"
+            echo "Fixable HIGH/CRITICAL: **${FIXABLE}** (gate) · HIGH/CRITICAL without a fix: ${UNFIXED} (accepted risk AR-07) · all severities: ${TOTAL}"
+            echo "SBOM artifacts: SPDX + CycloneDX"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$RC" = 0 ] || { echo "::error::Fixable HIGH/CRITICAL vulnerabilities in the image"; exit 1; }
+
+  # ---------------------------------------------------------------------------------------------
+  gate:
+    name: Security gate
+    if: always()
+    needs: [secrets, sast, sca, iac, tests, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: All security jobs must succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          names='{"secrets":"Secrets scan (Gitleaks)","sast":"SAST (Semgrep)","sca":"SCA (pip-audit, Trivy fs)","iac":"IaC & workflow scan","tests":"Unit tests","build":"Build & image scan (Trivy, Syft)"}'
+          {
+            echo "## 🛡️ Security gate"
+            echo "| Stage | Findings | Result |"
+            echo "|---|---|---|"
+            jq -r --argjson n "$names" 'to_entries[] | "| \($n[.key]) | \(.value.outputs.findings // "—") | \(if .value.result == "success" then "✅ passed" else "❌ \(.value.result)" end) |"' <<<"$NEEDS"
+          } >> "$GITHUB_STEP_SUMMARY"
+          bad=$(jq -r '[to_entries[] | select(.value.result != "success") | .key] | join(", ")' <<<"$NEEDS")
+          if [ -n "$bad" ]; then
+            echo "Gate: ❌ **blocked** — failed or skipped: ${bad}" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Security gate failed: ${bad}"; exit 1
+          fi
+          echo "Gate: ✅ **passed** — the image may be published (main only)." >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------------------------
+  publish:
+    name: Publish, sign & attest
+    needs: [gate, build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # push to GHCR with GITHUB_TOKEN
+      id-token: write # keyless signing (GitHub OIDC -> Sigstore Fulcio)
+      attestations: write # GitHub artifact attestation (build provenance)
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+    steps:
+      - name: Download the scanned image
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+          path: ${{ runner.temp }}/artifacts/image
+      - name: Download the SBOM
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-reports-and-sbom
+          path: ${{ runner.temp }}/artifacts/image-reports-and-sbom
+      - name: Log in to GHCR (GITHUB_TOKEN, no stored secret)
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Push the exact image that passed the gate
+        id: push
+        env:
+          ART: ${{ runner.temp }}/artifacts
+        run: |
+          docker load -i "$ART/image/image.tar"
+          docker tag securenotes:ci "$IMAGE_REPO:sha-$GITHUB_SHA"
+          docker push --quiet "$IMAGE_REPO:sha-$GITHUB_SHA"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE_REPO:sha-$GITHUB_SHA" | cut -d@ -f2)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::No digest"; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Pushed $IMAGE_REPO@$digest"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Sign the digest (keyless) and attest the CycloneDX SBOM
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          SBOM: ${{ runner.temp }}/artifacts/image-reports-and-sbom/sbom.cdx.json
+        run: |
+          cosign sign --yes "$IMAGE_REPO@$DIGEST"
+          cosign attest --yes --type cyclonedx --predicate "$SBOM" "$IMAGE_REPO@$DIGEST"
+      - name: GitHub artifact attestation (SLSA build provenance)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE_REPO }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Verify signature, SBOM attestation and provenance
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+          IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/devsecops.yml@refs/heads/main
+        run: |
+          cosign verify --certificate-identity "$IDENTITY" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$IMAGE_REPO@$DIGEST" > /dev/null
+          cosign verify-attestation --type cyclonedx --certificate-identity "$IDENTITY" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$IMAGE_REPO@$DIGEST" > /dev/null
+          gh attestation verify "oci://$IMAGE_REPO@$DIGEST" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/devsecops.yml" > /dev/null
+          {
+            echo "### 📦 Published, signed & attested"
+            echo "Image: \`$IMAGE_REPO@$DIGEST\`"
+            echo "- cosign signature ✅ (identity \`$IDENTITY\`)"
+            echo "- CycloneDX SBOM attestation ✅"
+            echo "- GitHub build-provenance attestation ✅ (\`gh attestation verify\`)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ---------------------------------------------------------------------------------------------
+  gitops:
+    name: Deploy via GitOps
+    needs: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # the ONLY job that can write: it pushes to the `gitops` branch
+    concurrency:
+      group: gitops-deploy # one deployment at a time, in order; never cancelled
+      cancel-in-progress: false
+    steps:
+      - name: Check out the commit being deployed
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+          persist-credentials: false
+      - name: Check out the repository for pushing (gitops branch)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: gitops
+          fetch-depth: 0
+          persist-credentials: true # zizmor: ignore[artipacked] — this job must push
+      - name: Update deploy/ on the gitops branch with the new digest
+        env:
+          DIGEST: ${{ needs.publish.outputs.digest }}
+        run: |
+          sed -nE 's/^([A-Z_]+)="([^"]*)"$/\1=\2/p' src/scripts/lib/images.env > "$RUNNER_TEMP/images.env"
+          # shellcheck disable=SC1091
+          set -a; . "$RUNNER_TEMP/images.env"; set +a
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::Bad digest"; exit 1; }
+          cd gitops
+          if git ls-remote --exit-code --heads origin gitops > /dev/null; then
+            git switch gitops
+          else
+            git switch --orphan gitops   # first deployment: the branch holds only deploy/
+          fi
+          rm -rf deploy && cp -r ../src/deploy deploy
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/deploy:/deploy" -w /deploy/k8s/overlays/prod \
+            "$KUSTOMIZE_IMAGE" edit set image "securenotes=$IMAGE_REPO@$DIGEST"
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/deploy:/deploy:ro" "$KUSTOMIZE_IMAGE" \
+            build /deploy/k8s/overlays/prod | grep -F "image: $IMAGE_REPO@$DIGEST"
+          git add -A deploy
+          if git diff --cached --quiet; then echo "Nothing to deploy"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "deploy: ${GITHUB_SHA::12} → ${DIGEST::19}…" \
+            -m "Source commit: $GITHUB_SHA" -m "Image: $IMAGE_REPO@$DIGEST" -m "Pipeline run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          git push origin gitops
+          {
+            echo "### 🚀 Deployed via GitOps"
+            echo "\`gitops\` branch ← \`$IMAGE_REPO@$DIGEST\` (source \`${GITHUB_SHA::12}\`). Argo CD pulls it from there."
+          } >> "$GITHUB_STEP_SUMMARY"

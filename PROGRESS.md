@@ -10,7 +10,7 @@
 | 1 Application | done (2026-12-15) |
 | 2 Container | done (2026-12-15) |
 | 3 GitHub repository | done (2026-12-15) — https://github.com/asimag-bot/securenotes-devsecops |
-| 4 CI/CD pipeline | **next** |
+| 4 CI/CD pipeline | **in progress** — workflows written and checked locally; first PR run next |
 | 5 Kubernetes platform | not started |
 | 6 Monitoring & runtime security | not started |
 | 7 Vulnerable PR demo | not started |
@@ -65,6 +65,12 @@
    "root steps go into scripts the user runs"; kali owns the repo, the gh login and git identity).
    2026-12-15 one session was started from a root `su` shell: it only ran read-only checks and
    wrote files as kali (`sudo -u kali`), then asked the user to restart as kali.
+7. **No DAST (user decision, 2026-12-16):** "I do not need anything related to DAST". The ZAP
+   job, `scripts/dast.sh`, `.zap/rules.tsv`, the ZAP image pin and screenshot 16 were removed
+   (a last local run before removal: 0 FAIL / 5 WARN / 66 PASS). Remaining pipeline = SAST
+   (Semgrep, CodeQL, Gitleaks, Checkov/Hadolint/kubeconform/zizmor/actionlint/Kyverno CLI) +
+   SCA (pip-audit, Trivy fs + image, Syft SBOM) + unit tests. The final acceptance checklist
+   marks the brief's DAST items as "removed by decision".
 
 ## User actions
 - [x] `gh auth login` done 2026-12-15: account `asimag-bot`, scopes gist, read:org, repo, workflow.
@@ -84,7 +90,12 @@
   masked) and 34 (host check) captured. `capture.sh` now also strips OSC terminal queries.
 
 ## In progress
-- Phase 4: CI/CD pipeline.
+- Phase 4: CI/CD pipeline. Written and validated locally (actionlint 0, zizmor pedantic 0,
+  Checkov 80+384 passed, kubeconform 21/21, Kyverno CLI 52/52 + rendered manifests pass,
+  Semgrep 0, pip-audit 0, Trivy 0 fixable). Pulled forward from Phase 5 because the pipeline
+  scans/deploys them: `deploy/k8s` (kustomize base + prod overlay) and `deploy/policies`.
+  Checkov's GHA schema (3.4.15) rejects `permissions: attestations` and silently skips such
+  files → the CI step scans a copy with that one line commented out + a guard (no check reads it).
 
 ## Next
 - Phase 4: `.github/workflows/devsecops.yml` + `codeql.yml` (actions pinned by SHA via `gh api`),
