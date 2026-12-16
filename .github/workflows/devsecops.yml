@@ -512,10 +512,12 @@ jobs:
         env:
           IMAGE_TAR: ${{ runner.temp }}/image.tar
         run: |
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$IMAGE_TAR:/image.tar:ro" \
-            -v "$PWD/reports:/reports" "$SYFT_IMAGE" scan docker-archive:/image.tar --quiet \
+          # The Syft image has no /tmp writable by a non-root user: give it a private tmpfs.
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp --tmpfs /tmp:mode=1777 \
+            -v "$IMAGE_TAR:/image.tar:ro" -v "$PWD/reports:/reports" "$SYFT_IMAGE" \
+            scan docker-archive:/image.tar \
             -o spdx-json=/reports/sbom.spdx.json -o cyclonedx-json=/reports/sbom.cdx.json
-          echo "SBOM packages: $(jq '.components | length' reports/sbom.cdx.json)"
+          echo "SBOM packages: $(jq '.packages | length' reports/sbom.spdx.json)"
       - name: Upload image (so the publish job pushes the exact scanned bytes)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
