@@ -24,7 +24,6 @@ x-app-image: &app-image
 
 services:
   db:
-    # Keep this pin identical to deploy/k8s (scripts/check-pins.sh checks it).
     image: postgres:19.0-alpine3.25@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89
     <<: *hardening
     user: "70:70" # the image's postgres user; the entrypoint never runs as root

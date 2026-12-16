@@ -10,11 +10,11 @@
 | 1 Application | done (2026-12-15) |
 | 2 Container | done (2026-12-15) |
 | 3 GitHub repository | done (2026-12-15) — https://github.com/asimag-bot/securenotes-devsecops |
-| 4 CI/CD pipeline | **in progress** — workflows written and checked locally; first PR run next |
-| 5 Kubernetes platform | not started |
-| 6 Monitoring & runtime security | not started |
-| 7 Vulnerable PR demo | not started |
-| 8 Documentation & evidence | not started |
+| 4 CI/CD pipeline | **done** (2026-12-16) — PR #1 green, squash-merged; main run 49694604130 green (published, signed, attested; verified locally); ruleset on `main` |
+| 5 Kubernetes platform | **dropped** (scope cut, decision 8) — `deploy/` and the GitOps job removed (decision 9) |
+| 6 Monitoring & runtime security | **dropped** (scope cut, decision 8) |
+| 7 Vulnerable PR demo | **done** — PR #2 (SAST) and PR #3 (SCA) red, merging blocked; never merge them |
+| 8 Documentation & evidence | **done** — `docs/report.md`; the user still takes 04, 05, 06, 08, 09, 42 |
 
 ## Phase 0 findings (2026-12-15)
 | Check | Result |
@@ -71,6 +71,17 @@
    (Semgrep, CodeQL, Gitleaks, Checkov/Hadolint/kubeconform/zizmor/actionlint/Kyverno CLI) +
    SCA (pip-audit, Trivy fs + image, Syft SBOM) + unit tests. The final acceptance checklist
    marks the brief's DAST items as "removed by decision".
+8. **Scope cut to SAST + SCA (user, 2026-12-16):** only 1 hour left including the report
+   ("make it very small, just basic situations and SAST, SCA scenarios"). Phases 5–6 dropped
+   (k3s, Argo CD, Kyverno admission, Sealed Secrets, TLS, Prometheus/Grafana, Falco);
+   `deploy/` stays and is validated by CI only. Phase 7 = demo PRs #2 (SAST) and #3 (SCA);
+   Phase 8 = `docs/report.md` + reduced screenshot list.
+9. **Unused parts removed (user, 2026-12-16):** "delete DAST related things and unused things …
+   don't break anything". Removed `deploy/` (Kubernetes manifests, Kyverno policies + tests), the
+   GitOps job, the Kubernetes check steps (kustomize, Checkov k8s, kubeconform, Kyverno CLI), their
+   image pins and the `gitops` part of `scripts/github-rulesets.sh`. Verified before merging:
+   check-pins, actionlint, zizmor (0 findings, 0 suppressions), pre-commit, the full PR pipeline.
+   The `gitops` branch and its ruleset still exist on GitHub (deleting them needs the user's OK).
 
 ## User actions
 - [x] `gh auth login` done 2026-12-15: account `asimag-bot`, scopes gist, read:org, repo, workflow.
@@ -78,7 +89,9 @@
 - [x] VM RAM raised to 8 GB and rebooted (verified 2026-12-15, `scripts/host-check.sh`).
 - [x] Claude Code restarted as kali (verified 2026-12-15: uid 1000, docker group active).
 - [ ] Screenshots that need your GitHub login (see docs/SCREENSHOTS.md for exact click paths):
-      08 secret scanning settings, 09 Actions settings. (01 repo home: after Phase 4, for badges.)
+      04 + 05 (PR #2), 06 code scanning by tool, 08 secret scanning settings, 09 Actions
+      settings, 42 (PR #3).
+- [ ] Fill in your name in `docs/report.md` (⟪Your name⟫).
 
 ## Done
 - CLAUDE.md, PROGRESS.md, .gitignore, docs/versions.md created; git repo initialised (branch `main`,
@@ -90,18 +103,27 @@
   masked) and 34 (host check) captured. `capture.sh` now also strips OSC terminal queries.
 
 ## In progress
-- Phase 4: CI/CD pipeline. Written and validated locally (actionlint 0, zizmor pedantic 0,
+- Nothing. Demo PRs #2/#3 stay open (red, blocked) as evidence — never merge them.
+
+## Phase 4 summary (2026-12-16)
+- CI/CD pipeline. Written and validated locally (actionlint 0, zizmor pedantic 0,
   Checkov 80+384 passed, kubeconform 21/21, Kyverno CLI 52/52 + rendered manifests pass,
   Semgrep 0, pip-audit 0, Trivy 0 fixable). Pulled forward from Phase 5 because the pipeline
   scans/deploys them: `deploy/k8s` (kustomize base + prod overlay) and `deploy/policies`.
   Checkov's GHA schema (3.4.15) rejects `permissions: attestations` and silently skips such
   files → the CI step scans a copy with that one line commented out + a guard (no check reads it).
 
+- PR #1: first run red only because Syft could not write `/tmp` (the gate blocked it — fail
+  closed); fixed with a private tmpfs; second run fully green (6 scanning jobs + Security gate +
+  CodeQL python/actions) → squash-merged.
+- `scripts/github-rulesets.sh`: `main` = PR required (0 approvals, squash only), required checks
+  "Security gate", "CodeQL (python)", "CodeQL (actions)" from the GitHub Actions app (15368), no
+  force push/deletion. (The `gitops` ruleset created at first is left on GitHub; decision 9.)
+
 ## Next
-- Phase 4: `.github/workflows/devsecops.yml` + `codeql.yml` (actions pinned by SHA via `gh api`),
-  security gate, signed image + attestations in GHCR, gitops branch; then the branch ruleset
-  for `main` with the real check names; extend `ALLOWED_PATTERNS` in scripts/github-settings.sh
-  only if a new third-party action is needed.
+- User: take screenshots 04, 05, 06, 08, 09, 42 (click paths in `docs/SCREENSHOTS.md`) and put
+  your name in `docs/report.md`.
+- Optional, needs the user's OK: delete the unused `gitops` branch and its ruleset on GitHub.
 
 ## Phase 1 summary (2026-12-15)
 - Flask app in `app/` (factory `app:create_app()`): register/login/logout, notes CRUD + search,
@@ -176,5 +198,7 @@
   requested but GitHub keeps them disabled for this free public repo (optional extras).
 - Earlier commits' PROGRESS.md named the unrelated program that held port 80 (now removed from
   the current text; history left as is — no rewrite without the user's OK).
+- SCA demo: gunicorn 22.0.0 was tried first, but neither PyPI nor OSV lists a vulnerability for
+  it → Jinja2 3.1.4 (CVE-2024-56201, CVE-2024-56326, CVE-2025-27516; fixed 3.1.5/3.1.6) instead.
 - Brief says "ask the user to fix git identity himself"; the user asked Claude to do as much as
   possible alone, so Claude sets it from the GitHub profile (noreply email) after gh login.

@@ -27,8 +27,8 @@ Fixes are released as a new signed image; the advisory is published after the fi
 
 ## Scope
 
-In scope: the application code (`app/`), the container image, the CI/CD workflows
-(`.github/`), and the Kubernetes manifests and policies (`deploy/`).
+In scope: the application code (`app/`), the container image and the CI/CD workflows
+(`.github/`).
 Out of scope: denial-of-service volume testing, social engineering, and findings in
 third-party tools that should be reported to their maintainers.
 

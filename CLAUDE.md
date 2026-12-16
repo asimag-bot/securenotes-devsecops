@@ -5,15 +5,16 @@
 
 ## What this project is
 A student's academy final project: a Flask + PostgreSQL app ("SecureNotes") delivered through a
-secure-by-design pipeline (pre-commit → PR → GitHub Actions security pipeline → security gate →
-signed + attested image in GHCR → `gitops` branch → Argo CD on k3s → Kyverno → hardened app +
-NetworkPolicies → Prometheus/Grafana + Falco). No live demo: evidence = screenshots + reports.
+secure-by-design pipeline (pre-commit → PR → GitHub Actions security pipeline with SAST + SCA →
+security gate → signed + attested image in GHCR). No live demo: evidence = screenshots + reports.
 The student must be able to explain every part, so explain decisions in plain English.
 
 **Scope decisions by the user (override the brief):** 2026-12-16 — **no DAST**: the brief's ZAP
 job, `.zap/rules.tsv` and screenshot 16 are intentionally dropped; the pipeline is SAST (Semgrep,
 CodeQL, Gitleaks, IaC/workflow checks) + SCA (pip-audit, Trivy fs/image, SBOM) + tests. Do not
-re-add DAST.
+re-add DAST. 2026-12-16 — **scope cut to SAST + SCA** (1 hour left incl. the report): Phases 5–6
+(k3s, Argo CD, Kyverno admission, Sealed Secrets, TLS, monitoring, Falco) are dropped, and
+`deploy/`, the GitOps job and their tool images were removed; Phase 7 = demo PRs #2 (SAST) / #3 (SCA); Phase 8 = `docs/report.md`.
 
 ## How to work
 - Work through the phases (brief §6) in order, with a todo list. End of each phase: run its

@@ -68,4 +68,4 @@ repos:
         language: system
         entry: scripts/check-pins.sh
         pass_filenames: false
-        files: (^|/)(Dockerfile|docker-compose\.yml|images\.env)$|^deploy/k8s/
+        files: (^|/)(Dockerfile|docker-compose\.yml|images\.env)$

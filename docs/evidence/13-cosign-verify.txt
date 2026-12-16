@@ -1,0 +1,7 @@
+
+Verification for ghcr.io/asimag-bot/securenotes-devsecops@sha256:18e3e6ac728da668f0b1db3d775574dc0a62f88968ffff7baa2fcee0a006f641 --
+The following checks were performed on each of these signatures:
+  - The cosign claims were validated
+  - Existence of the claims in the transparency log was verified offline
+  - The code-signing certificate was verified using trusted certificate authority certificates
+→ 1 valid signature(s) from the main-branch pipeline

@@ -1,5 +1,5 @@
-# DevSecOps Pipeline — every change is scanned; only a change that passes the security gate on
-# `main` is published (signed + attested) and handed to Argo CD through the `gitops` branch.
+# DevSecOps Pipeline — every change is scanned (SAST + SCA); only a change that passes the
+# security gate on `main` is published to GHCR, signed and attested.
 #
 # Supply-chain rules used throughout:
 # - every action is pinned to a full commit SHA (the repo setting enforces it);
@@ -20,7 +20,7 @@ permissions:
 
 concurrency:
   # One group per pull request (a newer push cancels the older run). Every run on main gets its
-  # own group, so it is never cancelled; deployments are serialised by the gitops job's group.
+  # own group, so it is never cancelled.
   group: devsecops-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
@@ -245,13 +245,8 @@ jobs:
       - name: Every image pinned by digest
         id: pins
         run: |
+          mkdir -p reports
           set +e; scripts/check-pins.sh; echo "rc=$?" >> "$GITHUB_OUTPUT"
-      - name: Render the production manifests (kustomize)
-        run: |
-          mkdir -p reports rendered
-          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/deploy:/deploy:ro" "$KUSTOMIZE_IMAGE" \
-            build /deploy/k8s/overlays/prod > rendered/prod.yaml
-          grep -c '^kind:' rendered/prod.yaml | xargs echo "resources rendered:"
       - name: Hadolint (Dockerfile)
         id: hadolint
         run: |
@@ -283,44 +278,6 @@ jobs:
           echo "GitHub Actions checks evaluated by Checkov: $ran"
           if [ "$ran" -lt 1 ]; then echo "::error::Checkov evaluated no workflow checks — schema problem"; rc=1; fi
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
-      - name: Checkov (rendered Kubernetes manifests)
-        id: checkov_k8s
-        run: |
-          set +e
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" "$CHECKOV_IMAGE" \
-            -f /src/rendered/prod.yaml --framework kubernetes \
-            --compact --quiet --skip-download -o cli -o sarif \
-            --output-file-path console,/src/reports/checkov-k8s.sarif
-          echo "rc=$?" >> "$GITHUB_OUTPUT"
-      - name: kubeconform (schemas, incl. CRDs)
-        id: kubeconform
-        run: |
-          set +e
-          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/src:ro" "$KUBECONFORM_IMAGE" \
-            -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
-            -schema-location default \
-            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            -ignore-missing-schemas \
-            /src/rendered/prod.yaml /src/deploy/policies/disallow-privileged-workloads.yaml \
-            /src/deploy/policies/require-hardened-containers.yaml /src/deploy/policies/require-image-digest.yaml \
-            /src/deploy/policies/require-resource-limits.yaml /src/deploy/policies/verify-image-signature.yaml
-          echo "rc=$?" >> "$GITHUB_OUTPUT"
-      - name: Kyverno CLI — policy unit tests (good and bad samples)
-        id: kyverno_test
-        run: |
-          set +e
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD/deploy/policies:/p:ro" \
-            "$KYVERNO_CLI_IMAGE" test /p/tests --remove-color --detailed-results
-          echo "rc=$?" >> "$GITHUB_OUTPUT"
-      - name: Kyverno CLI — production manifests comply with the policies
-        id: kyverno_apply
-        run: |
-          set +e
-          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src:ro" "$KYVERNO_CLI_IMAGE" \
-            apply /src/deploy/policies/disallow-privileged-workloads.yaml \
-            /src/deploy/policies/require-hardened-containers.yaml /src/deploy/policies/require-image-digest.yaml \
-            /src/deploy/policies/require-resource-limits.yaml --resource /src/rendered/prod.yaml --table --remove-color
-          echo "rc=$?" >> "$GITHUB_OUTPUT"
       - name: zizmor (GitHub Actions security)
         id: zizmor
         env:
@@ -343,7 +300,6 @@ jobs:
           name: iac-reports
           path: |
             reports/
-            rendered/
           if-no-files-found: ignore
       - name: Upload SARIF — Hadolint
         if: always() && hashFiles('reports/hadolint.sarif') != ''
@@ -357,12 +313,6 @@ jobs:
         with:
           sarif_file: reports/checkov-repo.sarif
           category: checkov-repo
-      - name: Upload SARIF — Checkov (Kubernetes)
-        if: always() && hashFiles('reports/checkov-k8s.sarif') != ''
-        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with:
-          sarif_file: reports/checkov-k8s.sarif
-          category: checkov-k8s
       - name: Upload SARIF — zizmor
         if: always() && hashFiles('reports/zizmor.sarif') != ''
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
@@ -375,20 +325,16 @@ jobs:
           PINS: ${{ steps.pins.outputs.rc }}
           HADOLINT: ${{ steps.hadolint.outputs.rc }}
           CHECKOV_REPO: ${{ steps.checkov_repo.outputs.rc }}
-          CHECKOV_K8S: ${{ steps.checkov_k8s.outputs.rc }}
-          KUBECONFORM: ${{ steps.kubeconform.outputs.rc }}
-          KYVERNO_TEST: ${{ steps.kyverno_test.outputs.rc }}
-          KYVERNO_APPLY: ${{ steps.kyverno_apply.outputs.rc }}
           ZIZMOR: ${{ steps.zizmor.outputs.rc }}
           ACTIONLINT: ${{ steps.actionlint.outputs.rc }}
         run: |
           failed=0; rows=""
-          for check in PINS HADOLINT CHECKOV_REPO CHECKOV_K8S KUBECONFORM KYVERNO_TEST KYVERNO_APPLY ZIZMOR ACTIONLINT; do
+          for check in PINS HADOLINT CHECKOV_REPO ZIZMOR ACTIONLINT; do
             rc="${!check}"
             if [ "$rc" = 0 ]; then res="✅ pass"; else res="❌ fail (exit ${rc:-?})"; failed=$((failed + 1)); fi
             rows+="| ${check} | ${res} |"$'\n'
           done
-          echo "findings=${failed} of 9 checks failed" >> "$GITHUB_OUTPUT"
+          echo "findings=${failed} of 5 checks failed" >> "$GITHUB_OUTPUT"
           {
             echo "### 🏗️ IaC & workflow scan"
             echo "| Check | Result |"
@@ -657,58 +603,4 @@ jobs:
             echo "- cosign signature ✅ (identity \`$IDENTITY\`)"
             echo "- CycloneDX SBOM attestation ✅"
             echo "- GitHub build-provenance attestation ✅ (\`gh attestation verify\`)"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  # ---------------------------------------------------------------------------------------------
-  gitops:
-    name: Deploy via GitOps
-    needs: publish
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write # the ONLY job that can write: it pushes to the `gitops` branch
-    concurrency:
-      group: gitops-deploy # one deployment at a time, in order; never cancelled
-      cancel-in-progress: false
-    steps:
-      - name: Check out the commit being deployed
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: src
-          persist-credentials: false
-      - name: Check out the repository for pushing (gitops branch)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: gitops
-          fetch-depth: 0
-          persist-credentials: true # zizmor: ignore[artipacked] — this job must push
-      - name: Update deploy/ on the gitops branch with the new digest
-        env:
-          DIGEST: ${{ needs.publish.outputs.digest }}
-        run: |
-          sed -nE 's/^([A-Z_]+)="([^"]*)"$/\1=\2/p' src/scripts/lib/images.env > "$RUNNER_TEMP/images.env"
-          # shellcheck disable=SC1091
-          set -a; . "$RUNNER_TEMP/images.env"; set +a
-          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::Bad digest"; exit 1; }
-          cd gitops
-          if git ls-remote --exit-code --heads origin gitops > /dev/null; then
-            git switch gitops
-          else
-            git switch --orphan gitops   # first deployment: the branch holds only deploy/
-          fi
-          rm -rf deploy && cp -r ../src/deploy deploy
-          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/deploy:/deploy" -w /deploy/k8s/overlays/prod \
-            "$KUSTOMIZE_IMAGE" edit set image "securenotes=$IMAGE_REPO@$DIGEST"
-          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/deploy:/deploy:ro" "$KUSTOMIZE_IMAGE" \
-            build /deploy/k8s/overlays/prod | grep -F "image: $IMAGE_REPO@$DIGEST"
-          git add -A deploy
-          if git diff --cached --quiet; then echo "Nothing to deploy"; exit 0; fi
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "deploy: ${GITHUB_SHA::12} → ${DIGEST::19}…" \
-            -m "Source commit: $GITHUB_SHA" -m "Image: $IMAGE_REPO@$DIGEST" -m "Pipeline run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          git push origin gitops
-          {
-            echo "### 🚀 Deployed via GitOps"
-            echo "\`gitops\` branch ← \`$IMAGE_REPO@$DIGEST\` (source \`${GITHUB_SHA::12}\`). Argo CD pulls it from there."
           } >> "$GITHUB_STEP_SUMMARY"

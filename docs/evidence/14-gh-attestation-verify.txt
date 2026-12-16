@@ -1,0 +1,20 @@
+Loaded digest sha256:18e3e6ac728da668f0b1db3d775574dc0a62f88968ffff7baa2fcee0a006f641 for oci://ghcr.io/asimag-bot/securenotes-devsecops@sha256:18e3e6ac728da668f0b1db3d775574dc0a62f88968ffff7baa2fcee0a006f641
+Loaded 1 attestation from GitHub API
+
+The following policy criteria will be enforced:
+- Predicate type must match:................ https://slsa.dev/provenance/v1
+- Source Repository Owner URI must match:... https://github.com/asimag-bot
+- Source Repository URI must match:......... https://github.com/asimag-bot/securenotes-devsecops
+- Subject Alternative Name must match regex: ^https://github\.com/asimag-bot/securenotes-devsecops/\.github/workflows/devsecops\.yml(@(refs/.*|[0-9a-fA-F]+))?$
+- OIDC Issuer must match:................... https://token.actions.githubusercontent.com
+
+✓ Verification succeeded!
+
+The following 1 attestation matched the policy criteria
+
+- Attestation #1
+  - Build repo:..... asimag-bot/securenotes-devsecops
+  - Build workflow:. .github/workflows/devsecops.yml@refs/heads/main
+  - Signer repo:.... asimag-bot/securenotes-devsecops
+  - Signer workflow: .github/workflows/devsecops.yml@refs/heads/main
+

@@ -6,5 +6,3 @@
 reports/
 docs/evidence/
 docs/screenshots/
-# Kyverno test fixtures are intentionally insecure sample manifests (they must be denied).
-deploy/policies/tests/

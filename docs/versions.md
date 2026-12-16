@@ -91,11 +91,7 @@ compiled with pip-tools 7.7.0 on Python 3.15. Only the top-level packages are li
 | ghcr.io/anchore/syft | v1.57.2 | `sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a` |
 | ghcr.io/zizmorcore/zizmor | 1.33.1 | `sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516` |
 | rhysd/actionlint | 1.7.12 | `sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667` |
-| ghcr.io/yannh/kubeconform | v0.8.0 | `sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e` |
-| ghcr.io/kyverno/kyverno-cli | v1.20.0 | `sha256:bd2b8b7c9d550ecf04e0bacaf351adce2f82ce67fd3f291075edcee7f8ab4ab4` |
-| registry.k8s.io/kustomize/kustomize | v5.8.3 | `sha256:429eda4a1c76a7de458d0c4ca3ded9b5d764899ff6bdaeccc1d98b1b6ee873e4` |
 | moby/buildkit | v0.35.2 | `sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c` |
-| Kubernetes schemas (kubeconform) | 1.37.3 | k3s stable channel on 2026-12-15 |
 
 **How pins are updated.** Dependabot updates the Actions SHAs, the Dockerfile/compose images,
 Python hashes and pre-commit hooks. It cannot see `scripts/lib/images.env`, so those scanner
