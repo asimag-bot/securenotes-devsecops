@@ -3,7 +3,7 @@
 -c requirements.txt
 pytest>=9
 pytest-cov>=7
-ruff>=0.17
+ruff>=0.17.8
 pip-audit>=2.10
 pip-tools>=7.7
 pre-commit>=4.7
